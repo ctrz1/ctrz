@@ -33,7 +33,7 @@ func InjectBinary(src, dest string) (path string, err error) {
 	return "/app/bin", nil
 }
 
-func copyFile(src, dest string, perm os.FileMode) error {
+func copyFile(src, dest string, perm os.FileMode) (err error) {
 	in, err := os.Open(src)
 	if err != nil {
 		return err
