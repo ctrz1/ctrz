@@ -62,6 +62,7 @@ func init() {
 	runCmd.Flags().StringArrayP("env", "e", []string{}, "Pass custom environment variables in the from KEY=VALUE")
 	runCmd.Flags().Int64("memory", 0, "Limits the maximum memory (in MiB) of the container")
 	runCmd.Flags().String("force-ip", "", "Statically assign an IP to a container")
+	runCmd.Flags().StringArrayP("volume", "v", []string{}, "Mount volumes in the container using <host-path>:<container-path>:<permissions>")
 	runCmd.MarkFlagsRequiredTogether("quota", "period")
 	runCmd.MarkFlagsMutuallyExclusive("config", "no-config")
 	runCmd.MarkFlagsMutuallyExclusive("cpu", "quota")
@@ -155,6 +156,14 @@ func getFlags(cmd *cobra.Command) (config.CLIOptions, string) {
 	}
 	if cmd.Flags().Changed("force-ip") {
 		c.IP = &ip
+	}
+
+	volumes, err := cmd.Flags().GetStringArray("volume")
+	if err != nil {
+		log.Fatal("error retrieving --volume (-v):", err)
+	}
+	if cmd.Flags().Changed("volume") {
+		c.Volumes = &volumes
 	}
 
 	return c, conf

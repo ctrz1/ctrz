@@ -86,5 +86,12 @@ func merge(cli *CLIOptions, conf *spec.ContainerSpec) spec.ContainerSpec {
 		ret.IP = conf.IP
 	}
 
+	//Volumes
+	if cli != nil && cli.Volumes != nil {
+		ret.Volumes = *cli.Volumes
+	} else if conf != nil {
+		ret.Volumes = conf.Volumes
+	}
+
 	return ret
 }

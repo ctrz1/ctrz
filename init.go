@@ -50,6 +50,10 @@ func ctrzInit() {
 		log.Fatalf("Error injecting %s into namespace: %v\n", cmd, err)
 	}
 
+	if err := fs.MountVolumes(cont.Volumes, rootfs); err != nil {
+		log.Fatalf("Error mounting volumes: %v\n", err)
+	}
+
 	if err := mount.PrepHost(rootfs); err != nil {
 		log.Fatal(err)
 	}
