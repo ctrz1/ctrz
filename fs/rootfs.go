@@ -18,15 +18,10 @@ import (
 var rootfsTar []byte
 
 func MountRootFs(containerID string) (string, error) {
-	dir, err := utils.CtrzStateDir()
+	rootfsDir, err := getRootFS(containerID)
 	if err != nil {
 		return "", err
 	}
-	rootfsDir := filepath.Join(
-		dir,
-		"containers",
-		containerID,
-	)
 
 	if err := os.MkdirAll(rootfsDir, 0o755); err != nil {
 		return "", err
@@ -115,4 +110,17 @@ func extractTarGz(data []byte, dest string) (err error) {
 	}
 
 	return nil
+}
+
+func getRootFS(containerID string) (string, error) {
+	dir, err := utils.CtrzStateDir()
+	if err != nil {
+		return "", err
+	}
+	rootfsDir := filepath.Join(
+		dir,
+		"containers",
+		containerID,
+	)
+	return rootfsDir, nil
 }
