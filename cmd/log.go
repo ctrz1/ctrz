@@ -11,7 +11,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-const MiB int64 = 1<<20
+const MiB int64 = 1 << 20
 
 var logCmd = &cobra.Command{
 	Use:   "log [name]",
@@ -39,7 +39,9 @@ var logCmd = &cobra.Command{
 				log.Fatalf("Error attaching logs to terminal: %v", err)
 			}
 		}
-		f.Close()
+		if err := f.Close(); err != nil {
+			log.Fatalf("Error closing log file: %v", err)
+		}
 	},
 }
 

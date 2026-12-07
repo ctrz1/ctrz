@@ -70,6 +70,7 @@ func copyFile(src, dest string, perm os.FileMode) (err error) {
 	return out.Sync()
 }
 
+/**
 func copyDir(src, dest string, perm os.FileMode) error {
 	dir, err := os.ReadDir(src)
 	if err != nil {
@@ -94,3 +95,4 @@ func copyDir(src, dest string, perm os.FileMode) error {
 	}
 	return nil
 }
+	**/

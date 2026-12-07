@@ -44,8 +44,10 @@ func parseVolumes(volumes []string) ([]volume, error) {
 			switch s[2] {
 			case "ro":
 				tmp.readOnly = true
-			default:
+			case "rw":
 				tmp.readOnly = false
+			default:
+				return nil, fmt.Errorf("Invalid volume definition: %s", v)
 			}
 		case 2:
 			tmp.hostPath = s[0]
@@ -145,8 +147,8 @@ func roMount(info os.FileInfo, target string) error {
 }
 
 func wrapUnmountError(err error) error {
-    if err == nil {
-        return nil
-    }
-    return fmt.Errorf("Error during mount cleanup\n: %w", err)
+	if err == nil {
+		return nil
+	}
+	return fmt.Errorf("Error during mount cleanup\n: %w", err)
 }
