@@ -19,13 +19,48 @@ type volume struct {
 	readOnly      bool
 }
 
+type volumeController interface {
+	bindMount(source, target string, flags uintptr) error
+	setReadOnly(target string, recursive bool) error
+	unmount(target string) error
+}
+
+type sysController struct{}
+
+var _ volumeController = sysController{}
+
+func (sysController) bindMount(source, target string, flags uintptr) error {
+	return unix.Mount(source, target, "", flags, "")
+}
+
+func (sysController) setReadOnly(target string, recursive bool) error {
+	attr := &unix.MountAttr{
+		Attr_set: unix.MOUNT_ATTR_RDONLY,
+	}
+
+	var flags uint
+	if recursive {
+		flags = unix.AT_RECURSIVE
+	}
+
+	return unix.MountSetattr(unix.AT_FDCWD, target, flags, attr)
+}
+
+func (sysController) unmount(target string) error {
+	return unix.Unmount(target, unix.MNT_DETACH)
+}
+
 func MountVolumes(volumes []string, rootfs string) error {
+	return mountVolumes(sysController{}, volumes, rootfs)
+}
+
+func mountVolumes(c volumeController, volumes []string, rootfs string) error {
 	vol, err := parseVolumes(volumes)
 	if err != nil {
-		return fmt.Errorf("Error parsing volumes: %v\n", err)
+		return fmt.Errorf("parsing volumes: %w", err)
 	}
 	for _, v := range vol {
-		if err := mount(v, rootfs); err != nil {
+		if err := mount(c, v, rootfs); err != nil {
 			return err
 		}
 	}
@@ -47,21 +82,21 @@ func parseVolumes(volumes []string) ([]volume, error) {
 			case "rw":
 				tmp.readOnly = false
 			default:
-				return nil, fmt.Errorf("Invalid volume definition: %s", v)
+				return nil, fmt.Errorf("invalid volume definition: %s", v)
 			}
 		case 2:
 			tmp.hostPath = s[0]
 			tmp.containerPath = s[1]
 			tmp.readOnly = false
 		default:
-			return nil, fmt.Errorf("Invalid volume definition: %s", v)
+			return nil, fmt.Errorf("invalid volume definition: %s", v)
 		}
 		vol = append(vol, tmp)
 	}
 	return vol, nil
 }
 
-func mount(vol volume, rootfs string) error {
+func mount(c volumeController, vol volume, rootfs string) error {
 	info, err := os.Lstat(vol.hostPath)
 	if err != nil {
 		return fmt.Errorf("Stat volume source: %w\n", err)
@@ -81,67 +116,47 @@ func mount(vol volume, rootfs string) error {
 	target := filepath.Join(rootfs, relPath)
 
 	flags := uintptr(unix.MS_BIND)
+	if info.IsDir() {
+		flags |= unix.MS_REC
+	}
 
-	if err := createMountPoint(info, target, &flags); err != nil {
+	if err := createMountPoint(info, target); err != nil {
 		return err
 	}
 
-	if err := unix.Mount(vol.hostPath, target, "", flags, ""); err != nil {
-		return fmt.Errorf("bind mount: %w\n", err)
+	if err := c.bindMount(vol.hostPath, target, flags); err != nil {
+		return fmt.Errorf("Error binding mount: %w\n", err)
 	}
 
 	if vol.readOnly {
-		if err := roMount(info, target); err != nil {
-			return err
+		if err := c.setReadOnly(target, info.IsDir()); err != nil {
+			return errors.Join(
+				fmt.Errorf("Error making bind mount read-only: %w\n", err),
+				wrapUnmountError(c.unmount(target)),
+			)
 		}
 	}
 
 	return nil
 }
 
-func createMountPoint(info os.FileInfo, target string, flags *uintptr) error {
+func createMountPoint(info os.FileInfo, target string) error {
 	if info.IsDir() {
-		*flags |= unix.MS_REC
 		if err := os.MkdirAll(target, 0o755); err != nil {
 			return fmt.Errorf("Error creating target: %w\n", err)
 		}
-	} else {
-		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
-			return fmt.Errorf("Error creating target directory: %w\n", err)
-		}
-		f, err := os.OpenFile(target, os.O_CREATE|os.O_WRONLY|syscall.O_NOFOLLOW, 0o600)
-		if err != nil {
-			return fmt.Errorf("Error creating target file: %w\n", err)
-		}
-		if err := f.Close(); err != nil {
-			return fmt.Errorf("Error closing target file: %w\n", err)
-		}
-	}
-	return nil
-}
-
-func roMount(info os.FileInfo, target string) error {
-	attr := &unix.MountAttr{
-		Attr_set: unix.MOUNT_ATTR_RDONLY,
+		return nil
 	}
 
-	mountFlags := uint(0)
-	if info.IsDir() {
-		mountFlags = unix.AT_RECURSIVE
+	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+		return fmt.Errorf("Error creating target directory: %w\n", err)
 	}
-
-	if err := unix.MountSetattr(
-		unix.AT_FDCWD,
-		target,
-		mountFlags,
-		attr,
-	); err != nil {
-		unmountErr := unix.Unmount(target, unix.MNT_DETACH)
-
-		return errors.Join(
-			fmt.Errorf("Error making bind mount read-only: %w\n", err),
-			wrapUnmountError(unmountErr),
-		)
+	f, err := os.OpenFile(target, os.O_CREATE|os.O_WRONLY|syscall.O_NOFOLLOW, 0o600)
+	if err != nil {
+		return fmt.Errorf("Error creating target file: %w\n", err)
+	}
+	if err := f.Close(); err != nil {
+		return fmt.Errorf("Error closing target file: %w\n", err)
 	}
 	return nil
 }
