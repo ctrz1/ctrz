@@ -14,6 +14,7 @@ var infoCmd = &cobra.Command{
 	Use:   "info <container name>",
 	Short: "Print the stored information of a container",
 	Args:  cobra.ExactArgs(1),
+	GroupID: "observability",
 	Run: func(cmd *cobra.Command, args []string) {
 		utils.EnsureRoot()
 		containerInfo, err := runtime.GetRawContainerDataFromName(args[0])

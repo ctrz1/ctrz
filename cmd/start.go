@@ -13,6 +13,7 @@ var startCmd = &cobra.Command{
 	Use:   "start <name>",
 	Short: "Start Container",
 	Args:  cobra.ExactArgs(1),
+	GroupID: "management",
 	Run: func(cmd *cobra.Command, args []string) {
 		utils.EnsureRoot()
 		containerName := args[0]

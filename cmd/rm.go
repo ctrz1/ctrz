@@ -16,7 +16,7 @@ import (
 var rmCmd = &cobra.Command{
 	Use:   "rm",
 	Short: "Remove a container and all of its data (including stats)",
-
+	GroupID: "management",
 	Run: func(cmd *cobra.Command, args []string) {
 		utils.EnsureRoot()
 		name, err := cmd.Flags().GetString("name")

@@ -25,8 +25,9 @@ import (
 
 var statusCmd = &cobra.Command{
 	Use:   "status <container name>",
-	Short: "Show live resource usage of a process",
+	Short: "Show live resource usage of a container",
 	Args:  cobra.ExactArgs(1),
+	GroupID: "observability",
 	Run: func(cmd *cobra.Command, args []string) {
 		utils.EnsureRoot()
 		containerName := args[0]
