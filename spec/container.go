@@ -23,6 +23,7 @@ type ContainerSpec struct {
 	MemoryLimit int64    `json:"memory-limit"`
 	IP          string   `json:"static-ip"`
 	Volumes     []string `json:"volumes"`
+	Resolv      string   `json:"resolv"`
 }
 
 type Removal struct {
@@ -38,4 +39,5 @@ type ContainerSocket struct {
 	Env         []string
 	ExposePorts bool
 	Volumes     []string
+	Resolv      string
 }

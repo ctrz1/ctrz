@@ -15,6 +15,10 @@ func TestLoader(t *testing.T) {
 		Detach:      true,
 		Command:     []string{"demo-webserver"},
 		Environment: []string{"KEY=VALUE"},
+		Volumes:     []string{"/some/path:/cont/path"},
+		IP:          "10.200.1.14",
+		Resolv:      "/etc/resolv.conf",
+		Remove:      true,
 	}
 
 	conf, err := load("testdata/example.yaml")

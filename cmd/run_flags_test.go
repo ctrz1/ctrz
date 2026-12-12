@@ -28,6 +28,9 @@ func TestRunFlagsReachCLIOptions(t *testing.T) {
 		{"port", "8080:80", func(o config.CLIOptions) bool { return o.Ports != nil && len(*o.Ports) == 1 }},
 		{"env", "A=b", func(o config.CLIOptions) bool { return o.Environment != nil && len(*o.Environment) == 1 }},
 		{"cpu", "50", func(o config.CLIOptions) bool { return o.CPU != nil && *o.CPU == "50000 100000" }},
+		{"force-ip", "10.200.0.14", func(o config.CLIOptions) bool { return o.IP != nil && *o.IP == "10.200.1.14" }},
+		{"volume", "/path/to/dir:/cont/path", func(o config.CLIOptions) bool { return o.Volumes != nil && len(*o.Volumes) == 1 }},
+		{"reolv", "/etc/resolv.conf", func(o config.CLIOptions) bool { return o.Resolv != nil && *o.Resolv == "/etc/resolv.conf" }},
 	}
 
 	for _, tt := range tests {

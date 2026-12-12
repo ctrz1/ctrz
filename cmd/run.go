@@ -65,6 +65,7 @@ func init() {
 	runCmd.Flags().Int64("memory", 0, "Limits the maximum memory (in MiB) of the container")
 	runCmd.Flags().String("force-ip", "", "Statically assign an IP to a container")
 	runCmd.Flags().StringArrayP("volume", "v", []string{}, "Mount volumes in the container using <host-path>:<container-path>:<permissions>")
+	runCmd.Flags().String("resolv", "", "Pass a resolv.conf file to use for DNS resolution")
 	runCmd.MarkFlagsRequiredTogether("quota", "period")
 	runCmd.MarkFlagsMutuallyExclusive("config", "no-config")
 	runCmd.MarkFlagsMutuallyExclusive("cpu", "quota")
@@ -167,6 +168,14 @@ func getFlags(cmd *cobra.Command) (config.CLIOptions, string) {
 	if cmd.Flags().Changed("volume") {
 		c.Volumes = &volumes
 	}
+
+	resolv, err := cmd.Flags().GetString("resolv")
+	if err != nil {
+		log.Fatal("error retrieving --resolv:", err)
+	}
+	if cmd.Flags().Changed("resolv") {
+		c.Resolv = &resolv
+	} 
 
 	return c, conf
 }

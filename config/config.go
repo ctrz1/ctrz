@@ -17,6 +17,7 @@ type CLIOptions struct {
 	MemoryLimit *int64    `json:"memory-limit"`
 	IP          *string   `json:"force-ip"`
 	Volumes     *[]string `json:"volumes"`
+	Resolv      *string    `json:"resolv"`
 }
 
 func Get(cont *CLIOptions, confPath string, skipConfig bool) (spec.ContainerSpec, error) {

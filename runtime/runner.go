@@ -108,6 +108,7 @@ func (r Runtime) Run(cont *spec.ContainerSpec) error {
 		Env:         cont.Environment,
 		ExposePorts: len(networkSpec.Ports) > 0,
 		Volumes:     cont.Volumes,
+		Resolv:      utils.Resolv(cont.Resolv),
 	}); err != nil {
 		fmt.Printf("Error writing to socket: %v\n", err)
 	}

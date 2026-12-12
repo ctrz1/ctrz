@@ -74,7 +74,7 @@ func ctrzInit() {
 		fmt.Print(err)
 	}
 
-	if err := mount.Etc(); err != nil {
+	if err := mount.Etc(cont.Resolv); err != nil {
 		fmt.Print(err)
 	}
 
