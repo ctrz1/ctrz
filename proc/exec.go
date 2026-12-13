@@ -17,12 +17,16 @@ import (
 )
 
 var (
-	HostID = 1000
-	//nobody = 65534
+	hostID = 1000
+	unobody = 65534
 )
 
-func Prepare(command []string) *exec.Cmd {
+func Prepare(command []string, nobody bool) (*exec.Cmd, int) {
 	args := append([]string{"__ctrz_init"}, command...)
+
+	if nobody {
+		hostID = unobody
+	}
 
 	process := exec.Command("/proc/self/exe", args...)
 
@@ -37,14 +41,14 @@ func Prepare(command []string) *exec.Cmd {
 		UidMappings: []syscall.SysProcIDMap{
 			{
 				ContainerID: 0,
-				HostID:      HostID,
+				HostID:      hostID,
 				Size:        1,
 			},
 		},
 		GidMappings: []syscall.SysProcIDMap{
 			{
 				ContainerID: 0,
-				HostID:      HostID,
+				HostID:      hostID,
 				Size:        1,
 			},
 		},
@@ -54,7 +58,7 @@ func Prepare(command []string) *exec.Cmd {
 			Groups: []uint32{},
 		},
 	}
-	return process
+	return process, hostID
 }
 
 func Run(process *exec.Cmd) (int, error) {

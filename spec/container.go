@@ -24,6 +24,7 @@ type ContainerSpec struct {
 	IP          string   `json:"static-ip"`
 	Volumes     []string `json:"volumes"`
 	Resolv      string   `json:"resolv"`
+	Nobody      bool     `json:"nobody"`
 }
 
 type Removal struct {

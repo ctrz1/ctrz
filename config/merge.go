@@ -100,5 +100,12 @@ func merge(cli *CLIOptions, conf *spec.ContainerSpec) spec.ContainerSpec {
 		ret.Resolv = conf.Resolv
 	}
 
+	//nobody
+	if cli != nil && cli.Nobody != nil {
+		ret.Nobody = *cli.Nobody
+	} else if conf != nil {
+		ret.Nobody = conf.Nobody
+	}
+
 	return ret
 }

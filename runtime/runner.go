@@ -45,7 +45,7 @@ func (r Runtime) Run(cont *spec.ContainerSpec) error {
 	if err != nil {
 		return err
 	}
-	process := proc.Prepare(cont.Command)
+	process, uid := proc.Prepare(cont.Command, cont.Nobody)
 	cleanup, err := logging.ProcessLogs(cont.Name, process, cont.Detach)
 	if err != nil {
 		return err
@@ -68,7 +68,7 @@ func (r Runtime) Run(cont *spec.ContainerSpec) error {
 		return fmt.Errorf("Error injecting %s into namespace: %w\n", cont.Command[0], err)
 	}
 
-	if err := fs.Chown(rootfs, proc.HostID); err != nil {
+	if err := fs.Chown(rootfs, uid); err != nil {
 		return err
 	}
 

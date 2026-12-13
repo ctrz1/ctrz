@@ -66,6 +66,7 @@ func init() {
 	runCmd.Flags().String("force-ip", "", "Statically assign an IP to a container")
 	runCmd.Flags().StringArrayP("volume", "v", []string{}, "Mount volumes in the container using <host-path>:<container-path>:<permissions>")
 	runCmd.Flags().String("resolv", "", "Pass a resolv.conf file to use for DNS resolution")
+	runCmd.Flags().Bool("nobody", false, "Run the container mapped to user nobody (uid 65534)")
 	runCmd.MarkFlagsRequiredTogether("quota", "period")
 	runCmd.MarkFlagsMutuallyExclusive("config", "no-config")
 	runCmd.MarkFlagsMutuallyExclusive("cpu", "quota")
@@ -176,6 +177,14 @@ func getFlags(cmd *cobra.Command) (config.CLIOptions, string) {
 	if cmd.Flags().Changed("resolv") {
 		c.Resolv = &resolv
 	} 
+
+	nobody, err := cmd.Flags().GetBool("nobody")
+	if err != nil {
+		log.Fatal("error retrieving --nobody:", err)
+	}
+	if cmd.Flags().Changed("nobody") {
+		c.Nobody = &nobody
+	}
 
 	return c, conf
 }
