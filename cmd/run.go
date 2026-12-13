@@ -1,5 +1,4 @@
 //go:build linux
-// +build linux
 
 package cmd
 
@@ -16,8 +15,8 @@ import (
 )
 
 var runCmd = &cobra.Command{
-	Use:   "run",
-	Short: "Run a new process in an isolated container",
+	Use:     "run",
+	Short:   "Run a new process in an isolated container",
 	GroupID: "management",
 	Run: func(cmd *cobra.Command, args []string) {
 		utils.EnsureRoot()
@@ -51,7 +50,7 @@ var runCmd = &cobra.Command{
 
 func init() {
 	rootCmd.AddCommand(runCmd)
-	
+
 	runCmd.Flags().BoolP("detach", "d", false, "detach process from terminal")
 	runCmd.Flags().Int("cpu", 100, "Limits the CPU usage (in %) of the wrapped process")
 	runCmd.Flags().Int("quota", 0, "Configures the runtime quota of a process within a cgroup")
@@ -176,7 +175,7 @@ func getFlags(cmd *cobra.Command) (config.CLIOptions, string) {
 	}
 	if cmd.Flags().Changed("resolv") {
 		c.Resolv = &resolv
-	} 
+	}
 
 	nobody, err := cmd.Flags().GetBool("nobody")
 	if err != nil {

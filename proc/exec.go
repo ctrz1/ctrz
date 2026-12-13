@@ -17,7 +17,7 @@ import (
 )
 
 var (
-	hostID = 1000
+	hostID  = 1000
 	unobody = 65534
 )
 

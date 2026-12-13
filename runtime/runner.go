@@ -68,7 +68,7 @@ func (r Runtime) Run(cont *spec.ContainerSpec) error {
 	if err := mount.DevNodes(rootfs); err != nil {
 		return err
 	}
-	
+
 	cmdPath, err := fs.InjectBinary(cont.Command[0], filepath.Join(rootfs, "app"))
 	if err != nil {
 		return fmt.Errorf("Error injecting %s into namespace: %w\n", cont.Command[0], err)

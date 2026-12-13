@@ -9,9 +9,10 @@ import (
 )
 
 var daemonCmd = &cobra.Command{
-	Use:   "daemon start|stop",
-	Short: "control ctrz daemon process",
-	Args:  cobra.ExactArgs(1),
+	Use:    "daemon start|stop",
+	Short:  "control ctrz daemon process",
+	Args:   cobra.ExactArgs(1),
+	Hidden: true,
 	Run: func(cmd *cobra.Command, args []string) {
 		utils.EnsureRoot()
 		if err := cmd.Usage(); err != nil {

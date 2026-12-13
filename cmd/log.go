@@ -14,9 +14,9 @@ import (
 const MiB int64 = 1 << 20
 
 var logCmd = &cobra.Command{
-	Use:   "log [name]",
-	Short: "Print the log file of a container",
-	Args:  cobra.MinimumNArgs(1),
+	Use:     "log [name]",
+	Short:   "Print the log file of a container",
+	Args:    cobra.MinimumNArgs(1),
 	GroupID: "observability",
 	Run: func(cmd *cobra.Command, args []string) {
 
