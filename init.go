@@ -3,15 +3,12 @@
 package main
 
 import (
-	"context"
-	"errors"
+	"encoding/json"
 	"fmt"
 	"log"
 	"os"
-	"os/signal"
 	"path/filepath"
 	"syscall"
-	"time"
 
 	"ctrz/fs"
 	"ctrz/mount"
@@ -25,14 +22,20 @@ func ctrzInit() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	sockPath := filepath.Join(dir, "ctrz.sock")
-	cont, err := readFromSock(sockPath)
+	cont, err := readSpec()
 	if err != nil {
 		log.Fatal(err)
 	}
 
+	//cont := spec.ContainerSocket{
+	//	IP:          "10.200.1.14",
+	//	ID:          "demo",
+	//	ExposePorts: true,
+	//	Resolv:      "",
+	//	CmdPath:     "/home/pi/ctrz/demo-webserver",
+	//}
+
 	containerIP := cont.IP
-	containerID := cont.ID
 	cmd := os.Args[2]
 	args := os.Args[2:]
 
@@ -40,26 +43,10 @@ func ctrzInit() {
 		log.Fatal(err)
 	}
 
-	rootfs, err := fs.MountRootFs(containerID)
-	if err != nil {
-		log.Fatalf("Error mounting rootfs: %v\n", err)
-	}
-
-	cmdPath, err := fs.InjectBinary(cmd, fmt.Sprintf("%s/app", rootfs))
-	if err != nil {
-		log.Fatalf("Error injecting %s into namespace: %v\n", cmd, err)
-	}
+	rootfs := filepath.Join(dir, "containers", cont.ID, "rootfs")
 
 	if err := fs.MountVolumes(cont.Volumes, rootfs); err != nil {
 		log.Fatalf("Error mounting volumes: %v\n", err)
-	}
-
-	if err := mount.PrepHost(rootfs); err != nil {
-		log.Fatal(err)
-	}
-
-	if err := syscall.Sethostname([]byte(filepath.Base(cmd))); err != nil {
-		log.Fatalf("Error setting new hostname: %v\n", err)
 	}
 
 	if err := os.MkdirAll("/root", 0o755); err != nil {
@@ -72,6 +59,14 @@ func ctrzInit() {
 
 	if err := mount.Dev(); err != nil {
 		fmt.Print(err)
+	}
+
+	if err := mount.PrepHost(rootfs); err != nil {
+		log.Fatal(err)
+	}
+
+	if err := syscall.Sethostname([]byte(filepath.Base(cmd))); err != nil {
+		log.Fatalf("Error setting new hostname: %v\n", err)
 	}
 
 	if err := mount.Etc(cont.Resolv); err != nil {
@@ -97,29 +92,19 @@ func ctrzInit() {
 		log.Fatalf("Error setting environment: %v\n", err)
 	}
 
-	err = syscall.Exec(cmdPath, args, env)
+	err = syscall.Exec(cont.CmdPath, args, env)
 	if err != nil {
 		log.Fatal("exec failed: ", err)
 	}
 }
 
-func readFromSock(sockPath string) (cont spec.ContainerSocket, err error) {
-	l, err := utils.NewSocketListener(sockPath)
-	if err != nil {
-		return spec.ContainerSocket{}, err
-	}
-	defer func() {
-		err = errors.Join(err, l.Close())
-	}()
+func readSpec() (spec.ContainerSocket, error) {
+	r := os.NewFile(3, "ctrz-handshake")
+	defer r.Close() // closed when this returns, so fd 3 doesn't leak into the workload at syscall.Exec
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-
-	rctx, cancel := context.WithTimeout(ctx, 10*time.Second)
-	defer cancel()
-	cont, err = l.ListenToSocket(rctx)
-	if err != nil {
-		return spec.ContainerSocket{}, fmt.Errorf("Error listening to socket: %v\n", err)
+	var cont spec.ContainerSocket
+	if err := json.NewDecoder(r).Decode(&cont); err != nil {
+		return cont, fmt.Errorf("reading container spec (did the parent abort?): %w", err)
 	}
 	return cont, nil
 }

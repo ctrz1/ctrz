@@ -17,21 +17,21 @@ import (
 //go:embed assets/rootfs.tar.gz
 var rootfsTar []byte
 
-func MountRootFs(containerID string) (string, error) {
+func MountRootFs(containerID string) (error) {
 	rootfsDir, err := getRootFS(containerID)
 	if err != nil {
-		return "", err
+		return err
 	}
 
 	if err := os.MkdirAll(rootfsDir, 0o755); err != nil {
-		return "", err
+		return err
 	}
 
 	if err := extractTarGz(rootfsTar, rootfsDir); err != nil {
-		return "", err
+		return err
 	}
 
-	return fmt.Sprintf("%s/rootfs", rootfsDir), nil
+	return nil
 }
 
 func extractTarGz(data []byte, dest string) (err error) {

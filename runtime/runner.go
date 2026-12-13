@@ -3,7 +3,6 @@
 package runtime
 
 import (
-	"context"
 	"ctrz/cgroup"
 	"ctrz/fs"
 	"ctrz/logging"
@@ -11,12 +10,11 @@ import (
 	"ctrz/proc"
 	"ctrz/spec"
 	"ctrz/utils"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
-	"os/signal"
 	"path/filepath"
-	"syscall"
 	"time"
 )
 
@@ -43,16 +41,37 @@ func (r Runtime) Run(cont *spec.ContainerSpec) error {
 	if err != nil {
 		return err
 	}
-	sockPath := filepath.Join(dir, "ctrz.sock")
 	containerIP, err := r.NetworkManager.Initialise(cont.IP)
 	if err != nil {
 		return err
 	}
-	process := proc.Prepare(cont.Name, cont.Command)
+	process := proc.Prepare(cont.Command)
 	cleanup, err := logging.ProcessLogs(cont.Name, process, cont.Detach)
 	if err != nil {
 		return err
 	}
+
+	reader, w, err := os.Pipe()
+	if err != nil {
+		return err
+	}
+	defer w.Close()
+	process.ExtraFiles = []*os.File{reader}
+
+	if err := fs.MountRootFs(cont.Name); err != nil {
+		return fmt.Errorf("Error mounting rootfs: %w\n", err)
+	}
+
+	rootfs := filepath.Join(dir, "containers", cont.Name, "rootfs")
+	cmdPath, err := fs.InjectBinary(cont.Command[0], filepath.Join(rootfs, "app"))
+	if err != nil {
+		return fmt.Errorf("Error injecting %s into namespace: %w\n", cont.Command[0], err)
+	}
+
+	if err := fs.Chown(rootfs, proc.HostID); err != nil {
+		return err
+	}
+
 	pid, err := proc.Run(process)
 	if err != nil {
 		_ = cleanup()
@@ -96,21 +115,19 @@ func (r Runtime) Run(cont *spec.ContainerSpec) error {
 		ProcStats:   p,
 	}
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-
-	sctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-
-	if err := utils.WriteToSocket(sctx, sockPath, spec.ContainerSocket{
+	if err := json.NewEncoder(w).Encode(spec.ContainerSocket{
 		IP:          containerIP,
 		ID:          cont.Name,
 		Env:         cont.Environment,
 		ExposePorts: len(networkSpec.Ports) > 0,
 		Volumes:     cont.Volumes,
 		Resolv:      utils.Resolv(cont.Resolv),
+		CmdPath:     cmdPath,
 	}); err != nil {
-		fmt.Printf("Error writing to socket: %v\n", err)
+		return fmt.Errorf("sending container spec: %w", err)
+	}
+	if err := w.Close(); err != nil {
+		return err
 	}
 
 	err = AttachNameToPID(container)

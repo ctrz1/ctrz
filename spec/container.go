@@ -40,4 +40,5 @@ type ContainerSocket struct {
 	ExposePorts bool
 	Volumes     []string
 	Resolv      string
+	CmdPath     string
 }
