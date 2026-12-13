@@ -16,8 +16,9 @@ import (
 	"syscall"
 )
 
-const (
-	HostID = 65534
+var (
+	HostID = 1000
+	//nobody = 65534
 )
 
 func Prepare(command []string) *exec.Cmd {
@@ -26,7 +27,7 @@ func Prepare(command []string) *exec.Cmd {
 	process := exec.Command("/proc/self/exe", args...)
 
 	process.SysProcAttr = &syscall.SysProcAttr{
-		Cloneflags: syscall.CLONE_NEWUSER | //--> can be used for rootless containers later. Ignore for now
+		Cloneflags: syscall.CLONE_NEWUSER |
 			syscall.CLONE_NEWNET |
 			syscall.CLONE_NEWUTS |
 			syscall.CLONE_NEWPID,

@@ -27,21 +27,9 @@ func ctrzInit() {
 		log.Fatal(err)
 	}
 
-	//cont := spec.ContainerSocket{
-	//	IP:          "10.200.1.14",
-	//	ID:          "demo",
-	//	ExposePorts: true,
-	//	Resolv:      "",
-	//	CmdPath:     "/home/pi/ctrz/demo-webserver",
-	//}
-
 	containerIP := cont.IP
 	cmd := os.Args[2]
 	args := os.Args[2:]
-
-	if err := syscall.Kill(1, syscall.SIGSTOP); err != nil {
-		log.Fatal(err)
-	}
 
 	rootfs := filepath.Join(dir, "containers", cont.ID, "rootfs")
 
@@ -100,7 +88,7 @@ func ctrzInit() {
 
 func readSpec() (spec.ContainerSocket, error) {
 	r := os.NewFile(3, "ctrz-handshake")
-	defer r.Close() // closed when this returns, so fd 3 doesn't leak into the workload at syscall.Exec
+	defer r.Close()
 
 	var cont spec.ContainerSocket
 	if err := json.NewDecoder(r).Decode(&cont); err != nil {
