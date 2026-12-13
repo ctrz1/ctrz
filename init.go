@@ -41,11 +41,11 @@ func ctrzInit() {
 		log.Fatalf("Error creating user home /root: %v\n", err)
 	}
 
-	if err := mount.Proc(); err != nil {
+	if err := mount.Proc(rootfs); err != nil {
 		log.Fatal(err)
 	}
 
-	if err := mount.Dev(); err != nil {
+	if err := mount.Dev(rootfs); err != nil {
 		fmt.Print(err)
 	}
 
@@ -58,7 +58,7 @@ func ctrzInit() {
 	}
 
 	if err := mount.Etc(cont.Resolv); err != nil {
-		fmt.Print(err)
+		log.Fatal(err)
 	}
 
 	manager, err := network.New("10.200.1.0/24", "ctrz-br0", "ctrz0")

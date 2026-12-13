@@ -1,55 +1,56 @@
+//go:build linux
+
 package mount
 
 import (
 	"fmt"
-	"log"
 	"os"
+	"path/filepath"
+	"strconv"
 	"syscall"
-
-	"golang.org/x/sys/unix"
 )
 
 // https://www.kernel.org/doc/Documentation/admin-guide/devices.txt
+var devices = []string{"null", "zero", "full", "random", "urandom", "tty"}
 
-func Dev() error {
-	if err := os.MkdirAll("/dev", 0o755); err != nil {
-		log.Fatalf("Error creating /dev directory: %v\n", err)
+func DevNodes(rootfs string) error {
+	dev := filepath.Join(rootfs, "dev")
+	if err := os.MkdirAll(dev, 0o755); err != nil {
+		return err
 	}
+	for _, d := range devices {
+		f, err := os.OpenFile(filepath.Join(dev, d), os.O_CREATE|os.O_WRONLY, 0o666)
+		if err != nil {
+			return fmt.Errorf("Error creating /dev/%s placeholder: %w\n", d, err)
+		}
+		f.Close()
+	}
+	return linkFd(rootfs)
+}
 
-	if err := syscall.Mknod("/dev/null", syscall.S_IFCHR|0o666, int(unix.Mkdev(1, 3))); err != nil {
-		return fmt.Errorf("Error creating /dev/null: %w\n", err)
-	}
-	if err := syscall.Mknod("/dev/zero", syscall.S_IFCHR|0o666, int(unix.Mkdev(1, 5))); err != nil {
-		return fmt.Errorf("Error creating /dev/zero: %w\n", err)
-	}
-	if err := syscall.Mknod("/dev/full", syscall.S_IFCHR|0o666, int(unix.Mkdev(1, 7))); err != nil {
-		return fmt.Errorf("Error creating /dev/full: %w\n", err)
-	}
-	if err := syscall.Mknod("/dev/random", syscall.S_IFCHR|0o666, int(unix.Mkdev(1, 8))); err != nil {
-		return fmt.Errorf("Error creating /dev/random: %w\n", err)
-	}
-	if err := syscall.Mknod("/dev/urandom", syscall.S_IFCHR|0o666, int(unix.Mkdev(1, 9))); err != nil {
-		return fmt.Errorf("Error creating /dev/urandom: %w\n", err)
-	}
-	if err := syscall.Mknod("/dev/tty", syscall.S_IFCHR|0o666, int(unix.Mkdev(5, 0))); err != nil {
-		return fmt.Errorf("Error creating /dev/tty: %w\n", err)
-	}
-
-	if err := linkFd(); err != nil {
-		return fmt.Errorf("Error linking file descriptor: %w\n", err)
+func Dev(rootfs string) error {
+	for _, d := range devices {
+		err := syscall.Mount("/dev/"+d, filepath.Join(rootfs, "dev", d), "", syscall.MS_BIND, "")
+		if err != nil {
+			return fmt.Errorf("Error binding /dev/%s: %w\n", d, err)
+		}
 	}
 	return nil
 }
 
-func linkFd() error {
-	if err := os.Symlink("/proc/self/fd/0", "/dev/stdin"); err != nil {
-		return fmt.Errorf("Error creating /dev/stdin: %w\n", err)
-	}
-	if err := os.Symlink("/proc/self/fd/1", "/dev/stdout"); err != nil {
-		return fmt.Errorf("Error creating /dev/stdout: %w\n", err)
-	}
-	if err := os.Symlink("/proc/self/fd/2", "/dev/stderr"); err != nil {
-		return fmt.Errorf("Error creating /dev/stderr: %w\n", err)
+func linkFd(rootfs string) error {
+	fd := filepath.Join(rootfs, "proc", "self", "fd")
+	dev := filepath.Join(rootfs, "dev")
+
+	links := make(map[int]string)
+	links[0] = "stdin"
+	links[1] = "stdout"
+	links[2] = "stderr"
+
+	for k, v := range links {
+		if err := os.Symlink(filepath.Join(fd, strconv.Itoa(k)), filepath.Join(dev, v)); err != nil {
+			return fmt.Errorf("Error creating /dev/%s: %w\n", v, err)
+		}
 	}
 	return nil
 }

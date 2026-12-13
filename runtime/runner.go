@@ -6,6 +6,7 @@ import (
 	"ctrz/cgroup"
 	"ctrz/fs"
 	"ctrz/logging"
+	"ctrz/mount"
 	"ctrz/network"
 	"ctrz/proc"
 	"ctrz/spec"
@@ -63,6 +64,11 @@ func (r Runtime) Run(cont *spec.ContainerSpec) error {
 	}
 
 	rootfs := filepath.Join(dir, "containers", cont.Name, "rootfs")
+
+	if err := mount.DevNodes(rootfs); err != nil {
+		return err
+	}
+	
 	cmdPath, err := fs.InjectBinary(cont.Command[0], filepath.Join(rootfs, "app"))
 	if err != nil {
 		return fmt.Errorf("Error injecting %s into namespace: %w\n", cont.Command[0], err)

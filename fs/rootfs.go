@@ -1,3 +1,5 @@
+//go:build linux
+
 package fs
 
 import (
@@ -17,7 +19,7 @@ import (
 //go:embed assets/rootfs.tar.gz
 var rootfsTar []byte
 
-func MountRootFs(containerID string) (error) {
+func MountRootFs(containerID string) error {
 	rootfsDir, err := getRootFS(containerID)
 	if err != nil {
 		return err
