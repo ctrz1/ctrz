@@ -67,8 +67,9 @@ func TestRoundTrip(t *testing.T) {
 
 			want := spec.ContainerSocket{ID: strings.Repeat("x", tt.size), ExposePorts: true}
 			errc := sendAsync(ctx, path, want)
+			var got spec.ContainerSocket
 
-			got, err := l.ListenToSocket(ctx)
+			err := l.ListenToSocket(ctx, &got)
 			if err != nil {
 				t.Fatalf("ListenToSocket: %v", err)
 			}
@@ -96,8 +97,9 @@ func TestSenderStartsBeforeListener(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = l.Close() })
+	var got spec.ContainerSocket
 
-	got, err := l.ListenToSocket(ctx)
+	err = l.ListenToSocket(ctx, &got)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +118,8 @@ func TestReceiverTimeout(t *testing.T) {
 	defer cancel()
 
 	start := time.Now()
-	_, err := l.ListenToSocket(ctx)
+	var got spec.ContainerSocket
+	err := l.ListenToSocket(ctx, &got)
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("want DeadlineExceeded, got %v", err)
 	}
@@ -130,8 +133,9 @@ func TestReceiverCancel(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	time.AfterFunc(100*time.Millisecond, cancel)
+	var got spec.ContainerSocket
 
-	_, err := l.ListenToSocket(ctx)
+	err := l.ListenToSocket(ctx, &got)
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("want Canceled, got %v", err)
 	}
@@ -143,14 +147,15 @@ func TestListenerUsableAfterTimeout(t *testing.T) {
 
 	short, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()
-	if _, err := l.ListenToSocket(short); !errors.Is(err, context.DeadlineExceeded) {
+	var got spec.ContainerSocket
+	if err := l.ListenToSocket(short, got); !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("first call: want DeadlineExceeded, got %v", err)
 	}
 
 	ctx := timeoutCtx(t, 5*time.Second)
 	errc := sendAsync(ctx, path, spec.ContainerSocket{ID: "second"})
 
-	got, err := l.ListenToSocket(ctx)
+	err := l.ListenToSocket(ctx, &got)
 	if err != nil {
 		t.Fatalf("second call: %v", err)
 	}
@@ -210,8 +215,9 @@ func TestOversizedMessageRejected(t *testing.T) {
 
 	big := spec.ContainerSocket{ID: strings.Repeat("x", 3*maxMessageSize)}
 	errc := sendAsync(ctx, path, big)
+	var got spec.ContainerSocket
 
-	_, err := l.ListenToSocket(ctx)
+	err := l.ListenToSocket(ctx, &got)
 	if err == nil {
 		t.Fatal("expected an error for a message over the limit")
 	}
@@ -236,8 +242,9 @@ func TestMalformedMessage(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = c.Close()
+	var got spec.ContainerSocket
 
-	if _, err := l.ListenToSocket(ctx); err == nil {
+	if err := l.ListenToSocket(ctx, &got); err == nil {
 		t.Fatal("expected a decode error")
 	}
 }

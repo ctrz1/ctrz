@@ -2,13 +2,13 @@ package utils
 
 import (
 	"context"
-	"ctrz/spec"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net"
 	"os"
+	"os/signal"
 	"syscall"
 	"time"
 )
@@ -39,7 +39,7 @@ func (s *SocketListener) Close() error {
 	return s.l.Close()
 }
 
-func (s *SocketListener) ListenToSocket(ctx context.Context) (cont spec.ContainerSocket, err error) {
+func (s *SocketListener) ListenToSocket(ctx context.Context, ret any) (err error) {
 	_ = s.l.SetDeadline(time.Time{})
 
 	stop := context.AfterFunc(ctx, func() {
@@ -48,7 +48,7 @@ func (s *SocketListener) ListenToSocket(ctx context.Context) (cont spec.Containe
 	c, err := s.l.Accept()
 	stop()
 	if err != nil {
-		return cont, wrap(ctx, "accept", err)
+		return wrap(ctx, "accept", err)
 	}
 	defer func() {
 		err = errors.Join(err, c.Close())
@@ -60,13 +60,13 @@ func (s *SocketListener) ListenToSocket(ctx context.Context) (cont spec.Containe
 	defer stopConn()
 
 	dec := json.NewDecoder(io.LimitReader(c, maxMessageSize))
-	if err := dec.Decode(&cont); err != nil {
-		return spec.ContainerSocket{}, wrap(ctx, "decode", err)
+	if err := dec.Decode(ret); err != nil {
+		return wrap(ctx, "decode", err)
 	}
-	return cont, nil
+	return nil
 }
 
-func WriteToSocket(ctx context.Context, path string, cont spec.ContainerSocket) (err error) {
+func WriteToSocket(ctx context.Context, path string, v any) (err error) {
 	c, err := dialWithRetry(ctx, path)
 	if err != nil {
 		return err
@@ -78,7 +78,7 @@ func WriteToSocket(ctx context.Context, path string, cont spec.ContainerSocket) 
 	if dl, ok := ctx.Deadline(); ok {
 		_ = c.SetDeadline(dl)
 	}
-	if err := json.NewEncoder(c).Encode(cont); err != nil {
+	if err := json.NewEncoder(c).Encode(v); err != nil {
 		return fmt.Errorf("Error sending: %w", err)
 	}
 	return nil
@@ -111,4 +111,25 @@ func wrap(ctx context.Context, op string, err error) error {
 		return fmt.Errorf("%s: %w", op, ctxErr)
 	}
 	return fmt.Errorf("%s: %w", op, err)
+}
+
+func ReadFromSocket(path string, timeout int, ret any) (err error) {
+	l, err := NewSocketListener(path)
+	if err != nil {
+		return fmt.Errorf("Error creating socket listener: %w\n", err)
+	}
+	defer func()  {
+		err = errors.Join(err, l.Close())
+	}()
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	rtcx, cancel := context.WithTimeout(ctx, time.Duration(timeout)*time.Second)
+	defer cancel()
+
+	if err := l.ListenToSocket(rtcx, ret); err != nil {
+		return fmt.Errorf("Error listening to socket: %w\n", err)
+	}
+	return nil
 }

@@ -20,13 +20,19 @@ import (
 var dash embed.FS
 
 func Start() error {
+	var s spec.DashboardServer
+
+	if err := utils.ReadFromSocket("/var/lib/ctrz/dashboard.sock", 10, &s); err != nil {
+		return fmt.Errorf("Error rading from socket: %w\n", err)
+	}
+
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("GET /cont/{name}", ContStats)
 	mux.HandleFunc("GET /api/cont/{name}", ContEvents)
 
 	server := &http.Server{
-		Addr:    "0.0.0.0:9999",
+		Addr:    s.Address,
 		Handler: mux,
 	}
 

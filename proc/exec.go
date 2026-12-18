@@ -124,6 +124,7 @@ func StartBackground(proc string) (int, error) {
 	}
 
 	d := exec.Command("/proc/self/exe", fmt.Sprintf("__%s", proc))
+	d.Stderr = os.Stderr
 
 	if err := d.Start(); err != nil {
 		return 0, err
