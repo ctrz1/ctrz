@@ -1,9 +1,8 @@
-//go:build linux
-// +build linux
+package utils
 
-package cmd
-
-import "testing"
+import (
+	"testing"
+)
 
 func TestConvertBytesToFittingUnit(t *testing.T) {
 	tests := []struct {
@@ -30,7 +29,7 @@ func TestConvertBytesToFittingUnit(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := convertBytesToFittingUnit(tt.input)
+			got := ConvertBytesToFittingUnit(tt.input)
 			if got != tt.expected {
 				t.Fatalf("got %v, want %v", got, tt.expected)
 			}

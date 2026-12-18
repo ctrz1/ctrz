@@ -1,10 +1,11 @@
-package main
+package dash
 
 import (
 	"ctrz/cgroup"
 	"ctrz/network"
 	"ctrz/runtime"
 	"ctrz/spec"
+	"ctrz/utils"
 	"embed"
 	_ "embed"
 	"encoding/json"
@@ -15,33 +16,14 @@ import (
 	"time"
 )
 
-type Dashboard struct {
-	name        string
-	pid         int
-	cgroupPath  string
-	controllers map[string]bool
-	container   spec.Container
-}
-
-type previous struct {
-	cpuUsec uint64
-	cpuTime time.Time
-	haveCPU bool
-
-	received    uint64
-	sent        uint64
-	networkTime time.Time
-	haveNetwork bool
-}
-
 //go:embed dashboard.html
 var dash embed.FS
 
-func StartDashboardServer() error {
+func Start() error {
 	mux := http.NewServeMux()
 
-	mux.HandleFunc("GET /ctrz/dashboard/{name}", ContStats)
-	mux.HandleFunc("GET /ctrz/events/{name}", ContEvents)
+	mux.HandleFunc("GET /cont/{name}", ContStats)
+	mux.HandleFunc("GET /api/cont/{name}", ContEvents)
 
 	server := &http.Server{
 		Addr:    "0.0.0.0:9999",
@@ -74,7 +56,7 @@ func ContStats(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func newDashboard(name string) (*Dashboard, error) {
+func newDashboard(name string) (*dashboard, error) {
 	containerData, err := runtime.GetContainerDataFromName(name)
 	if err != nil {
 		return nil, err
@@ -92,7 +74,7 @@ func newDashboard(name string) (*Dashboard, error) {
 		return nil, err
 	}
 
-	return &Dashboard{
+	return &dashboard{
 		name:        name,
 		pid:         containerData.PID,
 		cgroupPath:  path,
@@ -114,7 +96,7 @@ func ContEvents(w http.ResponseWriter, r *http.Request) {
 	dashboard.Events(w, r)
 }
 
-func (d *Dashboard) Events(w http.ResponseWriter, r *http.Request) {
+func (d *dashboard) Events(w http.ResponseWriter, r *http.Request) {
 	flusher, ok := w.(http.Flusher)
 	if !ok {
 		http.Error(w, "Streaming unsupported", http.StatusInternalServerError)
@@ -154,7 +136,7 @@ func (d *Dashboard) Events(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (d *Dashboard) collect(p *previous) spec.Stats {
+func (d *dashboard) collect(p *previous) spec.Stats {
 	now := time.Now()
 
 	stats := spec.Stats{
@@ -208,11 +190,11 @@ func (d *Dashboard) collect(p *previous) spec.Stats {
 			max := "unlimited"
 
 			if mem.Max != 0 && mem.Max <= uint64(1<<63-1) {
-				max = convertBytesToFittingUnit(mem.Max)
+				max = utils.ConvertBytesToFittingUnit(mem.Max)
 			}
 
 			stats.Memory = &spec.MemoryStats{
-				Current: convertBytesToFittingUnit(mem.Current),
+				Current: utils.ConvertBytesToFittingUnit(mem.Current),
 				Max:     max,
 			}
 		}
@@ -290,27 +272,13 @@ func (d *Dashboard) collect(p *previous) spec.Stats {
 
 		stats.Network = &spec.NetworkStats{
 			TotalConnections:  len(sockets),
-			ReceivedPerSecond: convertBytesToFittingUnit(receivedRate) + "/s",
-			ReceivedTotal:     convertBytesToFittingUnit(received),
-			SentPerSecond:     convertBytesToFittingUnit(sentRate) + "/s",
-			SentTotal:         convertBytesToFittingUnit(sent),
+			ReceivedPerSecond: utils.ConvertBytesToFittingUnit(receivedRate) + "/s",
+			ReceivedTotal:     utils.ConvertBytesToFittingUnit(received),
+			SentPerSecond:     utils.ConvertBytesToFittingUnit(sentRate) + "/s",
+			SentTotal:         utils.ConvertBytesToFittingUnit(sent),
 			Connections:       connections,
 		}
 	}
 
 	return stats
-}
-
-func convertBytesToFittingUnit(b uint64) string {
-	const unit = 1024
-	if b < unit {
-		return fmt.Sprintf("%d B", b)
-	}
-	div, exp := uint64(unit), 0
-	for n := b / unit; n >= unit; n /= unit {
-		div *= unit
-		exp++
-	}
-	return fmt.Sprintf("%.1f %cB",
-		float64(b)/float64(div), "KMGTPE"[exp])
 }

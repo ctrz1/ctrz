@@ -25,4 +25,5 @@ var startDashboardCmd = &cobra.Command{
 
 func init() {
 	dashboardCmd.AddCommand(startDashboardCmd)
+	startDashboardCmd.Flags().StringP("address", "a", "127.0.0.1:8080", "Specifies the TCP address to listen on, in the form 'host:port'")
 }

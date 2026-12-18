@@ -28,7 +28,7 @@
         const containerName = decodeURIComponent(pathParts.pop());
 
         const events = new EventSource(
-            "/ctrz/events/" + encodeURIComponent(containerName)
+            "/api/cont/" + encodeURIComponent(containerName)
         );
 
         const output = document.getElementById("stats");

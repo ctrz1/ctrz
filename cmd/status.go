@@ -135,11 +135,11 @@ var statusCmd = &cobra.Command{
 					fmt.Fprintf(&buf, "Memory: error reading stats: %v\n", err)
 				} else {
 					buf.WriteString("Memory:\n")
-					fmt.Fprintf(&buf, "  current:		%s\n", convertBytesToFittingUnit(mem.Current))
+					fmt.Fprintf(&buf, "  current:		%s\n", utils.ConvertBytesToFittingUnit(mem.Current))
 					if mem.Max > math.MaxInt64 || mem.Max == 0 {
 						buf.WriteString("  max:			unlimited\n\n")
 					} else {
-						fmt.Fprintf(&buf, "  max:			%s\n\n", convertBytesToFittingUnit(mem.Max))
+						fmt.Fprintf(&buf, "  max:			%s\n\n", utils.ConvertBytesToFittingUnit(mem.Max))
 					}
 				}
 			}
@@ -161,8 +161,8 @@ var statusCmd = &cobra.Command{
 				buf.WriteString("Network:\n")
 				fmt.Fprintf(&buf, "  Total Connections:	%d\n", len(sockets))
 				fmt.Fprintf(&buf, "  Network traffic (namespace level):\n")
-				fmt.Fprintf(&buf, "    Bytes Received:    	%s/second (%s total)\n", convertBytesToFittingUnit(deltaReceived), convertBytesToFittingUnit(currentReceived))
-				fmt.Fprintf(&buf, "    Bytes Sent:     	%s/second (%s total)\n\n", convertBytesToFittingUnit(deltaSent), convertBytesToFittingUnit(currentSent))
+				fmt.Fprintf(&buf, "    Bytes Received:    	%s/second (%s total)\n", utils.ConvertBytesToFittingUnit(deltaReceived), utils.ConvertBytesToFittingUnit(currentReceived))
+				fmt.Fprintf(&buf, "    Bytes Sent:     	%s/second (%s total)\n\n", utils.ConvertBytesToFittingUnit(deltaSent), utils.ConvertBytesToFittingUnit(currentSent))
 			connections:
 				for i, s := range sockets {
 					if s.State == "LISTEN" {
@@ -205,18 +205,4 @@ func moveCursorUp(n int) {
 	if n > 0 {
 		fmt.Printf("\033[%dA", n)
 	}
-}
-
-func convertBytesToFittingUnit(b uint64) string {
-	const unit = 1024
-	if b < unit {
-		return fmt.Sprintf("%d B", b)
-	}
-	div, exp := uint64(unit), 0
-	for n := b / unit; n >= unit; n /= unit {
-		div *= unit
-		exp++
-	}
-	return fmt.Sprintf("%.1f %cB",
-		float64(b)/float64(div), "KMGTPE"[exp])
 }

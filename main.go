@@ -7,6 +7,7 @@ import (
 	"os"
 
 	"ctrz/cmd"
+	"ctrz/dash"
 )
 
 func main() {
@@ -19,7 +20,7 @@ func main() {
 		return
 	}
 	if len(os.Args) > 1 && os.Args[1] == "__dashboard" {
-		if err := StartDashboardServer(); err != nil {
+		if err := dash.Start(); err != nil {
 			log.Fatal(err)
 		}
 		return
