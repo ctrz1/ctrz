@@ -16,9 +16,9 @@ type Stats struct {
 
 type CPUStats struct {
 	UsagePercent  string `json:"usage_percent"`
-	UsageUsec     uint64   `json:"usage_usec"`
-	NrThrottled   uint64   `json:"nr_throttled"`
-	ThrottledUsec uint64   `json:"throttled_usec"`
+	UsageUsec     uint64 `json:"usage_usec"`
+	NrThrottled   uint64 `json:"nr_throttled"`
+	ThrottledUsec uint64 `json:"throttled_usec"`
 }
 
 type MemoryStats struct {

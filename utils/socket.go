@@ -118,7 +118,7 @@ func ReadFromSocket(path string, timeout int, ret any) (err error) {
 	if err != nil {
 		return fmt.Errorf("Error creating socket listener: %w\n", err)
 	}
-	defer func()  {
+	defer func() {
 		err = errors.Join(err, l.Close())
 	}()
 

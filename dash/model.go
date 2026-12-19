@@ -25,6 +25,6 @@ type previous struct {
 }
 
 type container struct {
-    Name   string `json:"name"`
-    Status string `json:"status"`
+	Name   string `json:"name"`
+	Status string `json:"status"`
 }

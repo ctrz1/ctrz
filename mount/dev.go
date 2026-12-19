@@ -3,6 +3,7 @@
 package mount
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -23,7 +24,9 @@ func DevNodes(rootfs string) error {
 		if err != nil {
 			return fmt.Errorf("Error creating /dev/%s placeholder: %w\n", d, err)
 		}
-		f.Close()
+		defer func() {
+			err = errors.Join(err, f.Close())
+		}()
 	}
 	return linkFd(rootfs)
 }

@@ -56,7 +56,9 @@ func (r Runtime) Run(cont *spec.ContainerSpec) error {
 	if err != nil {
 		return err
 	}
-	defer w.Close()
+	defer func() {
+		err = errors.Join(err, w.Close())
+	}()
 	process.ExtraFiles = []*os.File{reader}
 
 	if err := fs.MountRootFs(cont.Name); err != nil {

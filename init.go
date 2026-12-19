@@ -4,6 +4,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -86,9 +87,11 @@ func ctrzInit() {
 	}
 }
 
-func readSpec() (spec.ContainerSocket, error) {
+func readSpec() (socket spec.ContainerSocket, err error) {
 	r := os.NewFile(3, "ctrz-handshake")
-	defer r.Close()
+	defer func() {
+		err = errors.Join(err, r.Close())
+	}()
 
 	var cont spec.ContainerSocket
 	if err := json.NewDecoder(r).Decode(&cont); err != nil {
