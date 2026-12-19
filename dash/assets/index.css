@@ -1,0 +1,49 @@
+body {
+    background: #171717;
+    color: #eeeeee;
+    font-family: verdana;
+    padding: 20px;
+}
+
+.header {
+    color: inherit;
+    text-decoration: none;
+    text-align: center;
+}
+
+.containers a {
+    color: inherit;
+    text-decoration: none;
+}
+
+.containers a:hover {
+    text-decoration: underline;
+}
+
+.containers {
+    width: 100%;
+    background: #252525;
+    border-radius: 8px;
+    border-collapse: collapse;
+    overflow: hidden;
+}
+
+.containers th,
+.containers td {
+    padding: 10px 20px;
+}
+
+.containers th {
+    text-align: left;
+    border-bottom: 1px solid #3a3a3a;
+}
+
+.containers th:last-child,
+.containers td:last-child {
+    text-align: right;
+}
+
+.status-running  { color: #6fcf97; }
+.status-stopped  { color: #bdbdbd; }
+.status-dangling { color: #eb5757; }
+.status-unknown  { color: #f2c94c; }

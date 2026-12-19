@@ -93,5 +93,19 @@ func merge(cli *CLIOptions, conf *spec.ContainerSpec) spec.ContainerSpec {
 		ret.Volumes = conf.Volumes
 	}
 
+	//Resolv.conf
+	if cli != nil && cli.Resolv != nil {
+		ret.Resolv = *cli.Resolv
+	} else if conf != nil {
+		ret.Resolv = conf.Resolv
+	}
+
+	//nobody
+	if cli != nil && cli.Nobody != nil {
+		ret.Nobody = *cli.Nobody
+	} else if conf != nil {
+		ret.Nobody = conf.Nobody
+	}
+
 	return ret
 }

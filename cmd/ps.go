@@ -15,9 +15,10 @@ import (
 )
 
 var psCmd = &cobra.Command{
-	Use:   "ps",
-	Short: "Print list of (running) containers",
-	Args:  cobra.ExactArgs(0),
+	Use:     "ps",
+	Short:   "Print list of (running) containers",
+	Args:    cobra.ExactArgs(0),
+	GroupID: "observability",
 	Run: func(cmd *cobra.Command, args []string) {
 		utils.EnsureRoot()
 		containers, err := runtime.RetrieveAllContainers()

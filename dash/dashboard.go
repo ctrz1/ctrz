@@ -1,54 +1,111 @@
-package main
+package dash
 
 import (
+	"context"
 	"ctrz/cgroup"
 	"ctrz/network"
+	"ctrz/proc"
 	"ctrz/runtime"
 	"ctrz/spec"
+	"ctrz/utils"
 	"embed"
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"log"
 	"net/http"
 	"strconv"
 	"time"
 )
 
-type Dashboard struct {
-	name        string
-	pid         int
-	cgroupPath  string
-	controllers map[string]bool
-	container   spec.Container
-}
+//go:embed assets/*
+var assets embed.FS
 
-type previous struct {
-	cpuUsec uint64
-	cpuTime time.Time
-	haveCPU bool
+func Start() error {
+	ctx := context.TODO()
 
-	received    uint64
-	sent        uint64
-	networkTime time.Time
-	haveNetwork bool
-}
-
-//go:embed dashboard.html
-var dash embed.FS
-
-func StartDashboardServer() error {
-	mux := http.NewServeMux()
-
-	mux.HandleFunc("GET /ctrz/dashboard/{name}", ContStats)
-	mux.HandleFunc("GET /ctrz/events/{name}", ContEvents)
-
-	server := &http.Server{
-		Addr:    "0.0.0.0:9999",
-		Handler: mux,
+	assetFS, err := fs.Sub(assets, "assets")
+	if err != nil {
+		return fmt.Errorf("embedded assets: %w", err)
 	}
 
-	return server.ListenAndServe()
+	var s spec.DashboardServer
+	if err := utils.ReadFromSocket("/var/lib/ctrz/dashboard.sock", 10, &s); err != nil {
+		return fmt.Errorf("reading from socket: %w", err)
+	}
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /{$}", Home)
+	mux.HandleFunc("GET /cont/{name}", ContStats)
+	mux.HandleFunc("GET /api/cont/{name}", ContEvents)
+	mux.HandleFunc("GET /api/cont", AllContainer)
+	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServerFS(assetFS)))
+
+	server := &http.Server{
+		Addr:              s.Address,
+		Handler:           mux,
+		ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout:       60 * time.Second,
+	}
+
+	errc := make(chan error, 1)
+	go func() { errc <- server.ListenAndServe() }()
+
+	select {
+	case err := <-errc:
+		return err
+	case <-ctx.Done():
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		return server.Shutdown(shutdownCtx)
+	}
+}
+
+func Home(w http.ResponseWriter, r *http.Request) {
+	page, err := assets.ReadFile("assets/index.html")
+	if err != nil {
+		http.Error(w, "Could not load index file", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+
+	_, err = w.Write(page)
+	if err != nil {
+		log.Printf("Error writing dashboard: %v", err)
+	}
+}
+
+func AllContainer(w http.ResponseWriter, r *http.Request) {
+	conts, err := runtime.RetrieveAllContainers()
+	if err != nil {
+		log.Printf("Error loading containers: %v", err)
+		http.Error(w, "Could not load containers", http.StatusInternalServerError)
+		return
+	}
+	containers := make([]container, 0, len(conts))
+
+	for _, c := range conts {
+		status := "unknown"
+		if containerData, err := runtime.GetContainerDataFromName(c); err == nil {
+			cStats, statsErr := proc.ProcessStats(containerData.PID)
+			switch {
+			case proc.IsProcActive(containerData.PID, containerData.StartTime):
+				status = "running"
+			case statsErr == nil:
+				status = fmt.Sprintf("stopped (%d)", cStats.Exit_code)
+			default:
+				status = "dangling"
+			}
+		}
+		containers = append(containers, container{Name: c, Status: status})
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(containers); err != nil {
+		log.Printf("Error writing containers: %v", err)
+	}
 }
 
 func ContStats(w http.ResponseWriter, r *http.Request) {
@@ -60,7 +117,7 @@ func ContStats(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	page, err := dash.ReadFile("dashboard.html")
+	page, err := assets.ReadFile("assets/dashboard.html")
 	if err != nil {
 		http.Error(w, "Could not load dashboard", http.StatusInternalServerError)
 		return
@@ -74,7 +131,7 @@ func ContStats(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func newDashboard(name string) (*Dashboard, error) {
+func newDashboard(name string) (*dashboard, error) {
 	containerData, err := runtime.GetContainerDataFromName(name)
 	if err != nil {
 		return nil, err
@@ -87,12 +144,14 @@ func newDashboard(name string) (*Dashboard, error) {
 		return nil, err
 	}
 
+	containerData.Spec.Environment = []string{"***redacted***"}
+
 	ctrls, err := cg.EnabledControllers()
 	if err != nil {
 		return nil, err
 	}
 
-	return &Dashboard{
+	return &dashboard{
 		name:        name,
 		pid:         containerData.PID,
 		cgroupPath:  path,
@@ -114,7 +173,7 @@ func ContEvents(w http.ResponseWriter, r *http.Request) {
 	dashboard.Events(w, r)
 }
 
-func (d *Dashboard) Events(w http.ResponseWriter, r *http.Request) {
+func (d *dashboard) Events(w http.ResponseWriter, r *http.Request) {
 	flusher, ok := w.(http.Flusher)
 	if !ok {
 		http.Error(w, "Streaming unsupported", http.StatusInternalServerError)
@@ -154,7 +213,7 @@ func (d *Dashboard) Events(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (d *Dashboard) collect(p *previous) spec.Stats {
+func (d *dashboard) collect(p *previous) spec.Stats {
 	now := time.Now()
 
 	stats := spec.Stats{
@@ -172,7 +231,7 @@ func (d *Dashboard) collect(p *previous) spec.Stats {
 		if err != nil {
 			stats.Errors = append(stats.Errors, "CPU: "+err.Error())
 		} else {
-			var usagePercent *float64
+			var usagePercent float64
 
 			if p.haveCPU {
 				elapsed := now.Sub(p.cpuTime).Microseconds()
@@ -181,7 +240,7 @@ func (d *Dashboard) collect(p *previous) spec.Stats {
 					percent := float64(cpu.UsageUsec-p.cpuUsec) /
 						float64(elapsed) * 100
 
-					usagePercent = &percent
+					usagePercent = percent
 				}
 			}
 
@@ -190,7 +249,7 @@ func (d *Dashboard) collect(p *previous) spec.Stats {
 			p.haveCPU = true
 
 			stats.CPU = &spec.CPUStats{
-				UsagePercent:  usagePercent,
+				UsagePercent:  fmt.Sprintf("%.2f%%", usagePercent),
 				UsageUsec:     cpu.UsageUsec,
 				NrThrottled:   cpu.NrThrottled,
 				ThrottledUsec: cpu.ThrottledUsec,
@@ -208,11 +267,11 @@ func (d *Dashboard) collect(p *previous) spec.Stats {
 			max := "unlimited"
 
 			if mem.Max != 0 && mem.Max <= uint64(1<<63-1) {
-				max = convertBytesToFittingUnit(mem.Max)
+				max = utils.ConvertBytesToFittingUnit(mem.Max)
 			}
 
 			stats.Memory = &spec.MemoryStats{
-				Current: convertBytesToFittingUnit(mem.Current),
+				Current: utils.ConvertBytesToFittingUnit(mem.Current),
 				Max:     max,
 			}
 		}
@@ -290,27 +349,13 @@ func (d *Dashboard) collect(p *previous) spec.Stats {
 
 		stats.Network = &spec.NetworkStats{
 			TotalConnections:  len(sockets),
-			ReceivedPerSecond: convertBytesToFittingUnit(receivedRate) + "/s",
-			ReceivedTotal:     convertBytesToFittingUnit(received),
-			SentPerSecond:     convertBytesToFittingUnit(sentRate) + "/s",
-			SentTotal:         convertBytesToFittingUnit(sent),
+			ReceivedPerSecond: utils.ConvertBytesToFittingUnit(receivedRate) + "/s",
+			ReceivedTotal:     utils.ConvertBytesToFittingUnit(received),
+			SentPerSecond:     utils.ConvertBytesToFittingUnit(sentRate) + "/s",
+			SentTotal:         utils.ConvertBytesToFittingUnit(sent),
 			Connections:       connections,
 		}
 	}
 
 	return stats
-}
-
-func convertBytesToFittingUnit(b uint64) string {
-	const unit = 1024
-	if b < unit {
-		return fmt.Sprintf("%d B", b)
-	}
-	div, exp := uint64(unit), 0
-	for n := b / unit; n >= unit; n /= unit {
-		div *= unit
-		exp++
-	}
-	return fmt.Sprintf("%.1f %cB",
-		float64(b)/float64(div), "KMGTPE"[exp])
 }

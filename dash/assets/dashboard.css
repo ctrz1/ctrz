@@ -1,0 +1,36 @@
+body {
+    background: #171717;
+    color: #eeeeee;
+    font-family: verdana;
+    padding: 20px;
+}
+
+pre {
+    background: #252525;
+    padding: 20px;
+    border-radius: 8px;
+    overflow: auto;
+}
+
+.header {
+    color: inherit;
+    text-decoration: none;
+    text-align: center;
+}
+
+.cont-info {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px;
+    padding-left: 20px;
+    padding-right: 30px;
+}
+
+.resources {
+    text-align: right;
+}
+
+.cont-name {
+    text-align: left;
+}

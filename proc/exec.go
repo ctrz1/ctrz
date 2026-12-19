@@ -1,5 +1,4 @@
 //go:build linux
-// +build linux
 
 package proc
 
@@ -17,22 +16,49 @@ import (
 	"syscall"
 )
 
-func Prepare(name string, command []string) *exec.Cmd {
+var (
+	hostID  = 1000
+	unobody = 65534
+)
+
+func Prepare(command []string, nobody bool) (*exec.Cmd, int) {
 	args := append([]string{"__ctrz_init"}, command...)
+
+	if nobody {
+		hostID = unobody
+	}
 
 	process := exec.Command("/proc/self/exe", args...)
 
 	process.SysProcAttr = &syscall.SysProcAttr{
-		Cloneflags:
-		// syscall.CLONE_NEWUSER | --> can be used for rootless containers later. Ignore for now
-		syscall.CLONE_NEWNET |
+		Cloneflags: syscall.CLONE_NEWUSER |
+			syscall.CLONE_NEWNET |
 			syscall.CLONE_NEWUTS |
 			syscall.CLONE_NEWPID,
 
 		Unshareflags:               syscall.CLONE_NEWNS,
 		GidMappingsEnableSetgroups: false,
+		UidMappings: []syscall.SysProcIDMap{
+			{
+				ContainerID: 0,
+				HostID:      hostID,
+				Size:        1,
+			},
+		},
+		GidMappings: []syscall.SysProcIDMap{
+			{
+				ContainerID: 0,
+				HostID:      hostID,
+				Size:        1,
+			},
+		},
+		Credential: &syscall.Credential{
+			Uid:    0,
+			Gid:    0,
+			Groups: []uint32{},
+		},
 	}
-	return process
+	return process, hostID
 }
 
 func Run(process *exec.Cmd) (int, error) {
@@ -98,6 +124,8 @@ func StartBackground(proc string) (int, error) {
 	}
 
 	d := exec.Command("/proc/self/exe", fmt.Sprintf("__%s", proc))
+	d.Stderr = os.Stderr
+	d.Stdout = os.Stdout
 
 	if err := d.Start(); err != nil {
 		return 0, err

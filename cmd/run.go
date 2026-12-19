@@ -1,5 +1,4 @@
 //go:build linux
-// +build linux
 
 package cmd
 
@@ -16,8 +15,9 @@ import (
 )
 
 var runCmd = &cobra.Command{
-	Use:   "run",
-	Short: "Run a new process in an isolated container",
+	Use:     "run",
+	Short:   "Run a new process in an isolated container",
+	GroupID: "management",
 	Run: func(cmd *cobra.Command, args []string) {
 		utils.EnsureRoot()
 		conf, confPath := getFlags(cmd)
@@ -50,6 +50,7 @@ var runCmd = &cobra.Command{
 
 func init() {
 	rootCmd.AddCommand(runCmd)
+
 	runCmd.Flags().BoolP("detach", "d", false, "detach process from terminal")
 	runCmd.Flags().Int("cpu", 100, "Limits the CPU usage (in %) of the wrapped process")
 	runCmd.Flags().Int("quota", 0, "Configures the runtime quota of a process within a cgroup")
@@ -63,6 +64,8 @@ func init() {
 	runCmd.Flags().Int64("memory", 0, "Limits the maximum memory (in MiB) of the container")
 	runCmd.Flags().String("force-ip", "", "Statically assign an IP to a container")
 	runCmd.Flags().StringArrayP("volume", "v", []string{}, "Mount volumes in the container using <host-path>:<container-path>:<permissions>")
+	runCmd.Flags().String("resolv", "", "Pass a resolv.conf file to use for DNS resolution")
+	runCmd.Flags().Bool("nobody", false, "Run the container mapped to user nobody (uid 65534)")
 	runCmd.MarkFlagsRequiredTogether("quota", "period")
 	runCmd.MarkFlagsMutuallyExclusive("config", "no-config")
 	runCmd.MarkFlagsMutuallyExclusive("cpu", "quota")
@@ -164,6 +167,22 @@ func getFlags(cmd *cobra.Command) (config.CLIOptions, string) {
 	}
 	if cmd.Flags().Changed("volume") {
 		c.Volumes = &volumes
+	}
+
+	resolv, err := cmd.Flags().GetString("resolv")
+	if err != nil {
+		log.Fatal("error retrieving --resolv:", err)
+	}
+	if cmd.Flags().Changed("resolv") {
+		c.Resolv = &resolv
+	}
+
+	nobody, err := cmd.Flags().GetBool("nobody")
+	if err != nil {
+		log.Fatal("error retrieving --nobody:", err)
+	}
+	if cmd.Flags().Changed("nobody") {
+		c.Nobody = &nobody
 	}
 
 	return c, conf
