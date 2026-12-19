@@ -23,3 +23,8 @@ type previous struct {
 	networkTime time.Time
 	haveNetwork bool
 }
+
+type container struct {
+    Name   string `json:"name"`
+    Status string `json:"status"`
+}

@@ -17,3 +17,20 @@ pre {
     text-decoration: none;
     text-align: center;
 }
+
+.cont-info {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px;
+    padding-left: 20px;
+    padding-right: 30px;
+}
+
+.resources {
+    text-align: right;
+}
+
+.cont-name {
+    text-align: left;
+}

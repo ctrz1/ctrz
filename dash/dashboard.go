@@ -4,6 +4,7 @@ import (
 	"context"
 	"ctrz/cgroup"
 	"ctrz/network"
+	"ctrz/proc"
 	"ctrz/runtime"
 	"ctrz/spec"
 	"ctrz/utils"
@@ -77,20 +78,34 @@ func Home(w http.ResponseWriter, r *http.Request) {
 }
 
 func AllContainer(w http.ResponseWriter, r *http.Request) {
-    conts, err := runtime.RetrieveAllContainers()
-    if err != nil {
-        log.Printf("Error loading containers: %v", err)
-        http.Error(w, "Could not load containers", http.StatusInternalServerError)
-        return
-    }
-    if conts == nil {
-        conts = []string{}
-    }
+	conts, err := runtime.RetrieveAllContainers()
+	if err != nil {
+		log.Printf("Error loading containers: %v", err)
+		http.Error(w, "Could not load containers", http.StatusInternalServerError)
+		return
+	}
+	containers := make([]container, 0, len(conts))
 
-    w.Header().Set("Content-Type", "application/json")
-    if err := json.NewEncoder(w).Encode(conts); err != nil {
-        log.Printf("Error writing containers: %v", err)
-    }
+	for _, c := range conts {
+		status := "unknown"
+		if containerData, err := runtime.GetContainerDataFromName(c); err == nil {
+			cStats, statsErr := proc.ProcessStats(containerData.PID)
+			switch {
+			case proc.IsProcActive(containerData.PID, containerData.StartTime):
+				status = "running"
+			case statsErr == nil:
+				status = fmt.Sprintf("stopped (%d)", cStats.Exit_code)
+			default:
+				status = "dangling"
+			}
+		}
+		containers = append(containers, container{Name: c, Status: status})
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(containers); err != nil {
+		log.Printf("Error writing containers: %v", err)
+	}
 }
 
 func ContStats(w http.ResponseWriter, r *http.Request) {
@@ -216,7 +231,7 @@ func (d *dashboard) collect(p *previous) spec.Stats {
 		if err != nil {
 			stats.Errors = append(stats.Errors, "CPU: "+err.Error())
 		} else {
-			var usagePercent *float64
+			var usagePercent float64
 
 			if p.haveCPU {
 				elapsed := now.Sub(p.cpuTime).Microseconds()
@@ -225,7 +240,7 @@ func (d *dashboard) collect(p *previous) spec.Stats {
 					percent := float64(cpu.UsageUsec-p.cpuUsec) /
 						float64(elapsed) * 100
 
-					usagePercent = &percent
+					usagePercent = percent
 				}
 			}
 
@@ -234,7 +249,7 @@ func (d *dashboard) collect(p *previous) spec.Stats {
 			p.haveCPU = true
 
 			stats.CPU = &spec.CPUStats{
-				UsagePercent:  usagePercent,
+				UsagePercent:  fmt.Sprintf("%.2f%%", usagePercent),
 				UsageUsec:     cpu.UsageUsec,
 				NrThrottled:   cpu.NrThrottled,
 				ThrottledUsec: cpu.ThrottledUsec,

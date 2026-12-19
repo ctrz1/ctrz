@@ -7,30 +7,28 @@
     <link rel="stylesheet" href="/static/dashboard.css">
 </head>
 <body>
-    <h1>
+    <h1 class="header">
         <a href="/" class="header">ctrz dashboard</a>
     </h1>
 
+    <div class="cont-info">
+        <div class="cont-name">
+            <h3 id="contName">
+                container name
+            </h3>
+        </div>
+        <div class="resources">
+            <h3 id="cpu">
+                container cpu
+            </h3>
+            <h3 id="memory">
+                container memory
+            </h3>
+        </div>
+    </div>
+
     <pre id="stats">Connecting...</pre>
 
-    <script>
-        const pathParts = window.location.pathname.split("/");
-        const containerName = decodeURIComponent(pathParts.pop());
-
-        const events = new EventSource(
-            "/api/cont/" + encodeURIComponent(containerName)
-        );
-
-        const output = document.getElementById("stats");
-
-        events.onmessage = function(event) {
-            const data = JSON.parse(event.data);
-            output.textContent = JSON.stringify(data, null, 2);
-        };
-
-        events.onerror = function() {
-            console.error("Connection interrupted. Reconnecting...");
-        };
-    </script>
+    <script src="/static/dashboard.js"></script>
 </body>
 </html>

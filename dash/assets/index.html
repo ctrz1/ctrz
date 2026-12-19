@@ -11,43 +11,20 @@
         <a href="/" class="header">ctrz dashboard</a>
     </h1>
 
-    <ul id="containers" class="containers">
-        <li>Loading…</li>
-    </ul>
+    <div>
+        <table class="containers">
+            <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody id="containers">
+                <tr><td colspan="2">Loading…</td></tr>
+            </tbody>
+        </table>
+    </div>
 
-    <script>
-        async function loadContainers() {
-            const list = document.getElementById("containers");
-            try {
-                const res = await fetch("/api/cont");
-                if (!res.ok) throw new Error(`HTTP ${res.status}`);
-                const names = await res.json();
-
-                list.replaceChildren();
-                if (names.length === 0) {
-                    const li = document.createElement("li");
-                    li.textContent = "No containers";
-                    list.append(li);
-                    return;
-                }
-
-                for (const name of names) {
-                    const a = document.createElement("a");
-                    a.href = `/cont/${encodeURIComponent(name)}`;
-                    a.textContent = name;
-
-                    const li = document.createElement("li");
-                    li.append(a);
-                    list.append(li);
-                }
-            } catch (err) {
-                const li = document.createElement("li");
-                li.textContent = `Could not load containers: ${err.message}`;
-                list.replaceChildren(li);
-            }
-        }
-
-        loadContainers();
-    </script>
+    <script src="/static/index.js"></script>
 </body>
 </html>
