@@ -16,8 +16,8 @@ import (
 	"time"
 )
 
-//go:embed dashboard.html
-var dash embed.FS
+//go:embed assets
+var fs embed.FS
 
 func Start() error {
 	var s spec.DashboardServer
@@ -28,6 +28,7 @@ func Start() error {
 
 	mux := http.NewServeMux()
 
+	mux.HandleFunc("GET /", Home)
 	mux.HandleFunc("GET /cont/{name}", ContStats)
 	mux.HandleFunc("GET /api/cont/{name}", ContEvents)
 
@@ -39,6 +40,21 @@ func Start() error {
 	return server.ListenAndServe()
 }
 
+func Home(w http.ResponseWriter, r *http.Request) {
+	page, err := fs.ReadFile("assets/index.html")
+	if err != nil {
+		http.Error(w, "Could not load index file", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+
+	_, err = w.Write(page)
+	if err != nil {
+		log.Printf("Error writing dashboard: %v", err)
+	}
+}
+
 func ContStats(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("name")
 
@@ -48,7 +64,7 @@ func ContStats(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	page, err := dash.ReadFile("dashboard.html")
+	page, err := fs.ReadFile("assets/dashboard.html")
 	if err != nil {
 		http.Error(w, "Could not load dashboard", http.StatusInternalServerError)
 		return
@@ -74,6 +90,8 @@ func newDashboard(name string) (*dashboard, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	containerData.Spec.Environment = []string{"***redacted***"}
 
 	ctrls, err := cg.EnabledControllers()
 	if err != nil {
