@@ -1,6 +1,7 @@
 package dash
 
 import (
+	"context"
 	"ctrz/cgroup"
 	"ctrz/network"
 	"ctrz/runtime"
@@ -10,38 +11,58 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"log"
 	"net/http"
 	"strconv"
 	"time"
 )
 
-//go:embed assets
-var fs embed.FS
+//go:embed assets/*
+var assets embed.FS
 
 func Start() error {
-	var s spec.DashboardServer
+	ctx := context.TODO()
 
+	assetFS, err := fs.Sub(assets, "assets")
+	if err != nil {
+		return fmt.Errorf("embedded assets: %w", err)
+	}
+
+	var s spec.DashboardServer
 	if err := utils.ReadFromSocket("/var/lib/ctrz/dashboard.sock", 10, &s); err != nil {
-		return fmt.Errorf("Error rading from socket: %w\n", err)
+		return fmt.Errorf("reading from socket: %w", err)
 	}
 
 	mux := http.NewServeMux()
-
-	mux.HandleFunc("GET /", Home)
+	mux.HandleFunc("GET /{$}", Home)
 	mux.HandleFunc("GET /cont/{name}", ContStats)
 	mux.HandleFunc("GET /api/cont/{name}", ContEvents)
+	mux.HandleFunc("GET /api/cont", AllContainer)
+	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServerFS(assetFS)))
 
 	server := &http.Server{
-		Addr:    s.Address,
-		Handler: mux,
+		Addr:              s.Address,
+		Handler:           mux,
+		ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout:       60 * time.Second,
 	}
 
-	return server.ListenAndServe()
+	errc := make(chan error, 1)
+	go func() { errc <- server.ListenAndServe() }()
+
+	select {
+	case err := <-errc:
+		return err
+	case <-ctx.Done():
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		return server.Shutdown(shutdownCtx)
+	}
 }
 
 func Home(w http.ResponseWriter, r *http.Request) {
-	page, err := fs.ReadFile("assets/index.html")
+	page, err := assets.ReadFile("assets/index.html")
 	if err != nil {
 		http.Error(w, "Could not load index file", http.StatusInternalServerError)
 		return
@@ -55,6 +76,23 @@ func Home(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+func AllContainer(w http.ResponseWriter, r *http.Request) {
+    conts, err := runtime.RetrieveAllContainers()
+    if err != nil {
+        log.Printf("Error loading containers: %v", err)
+        http.Error(w, "Could not load containers", http.StatusInternalServerError)
+        return
+    }
+    if conts == nil {
+        conts = []string{}
+    }
+
+    w.Header().Set("Content-Type", "application/json")
+    if err := json.NewEncoder(w).Encode(conts); err != nil {
+        log.Printf("Error writing containers: %v", err)
+    }
+}
+
 func ContStats(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("name")
 
@@ -64,7 +102,7 @@ func ContStats(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	page, err := fs.ReadFile("assets/dashboard.html")
+	page, err := assets.ReadFile("assets/dashboard.html")
 	if err != nil {
 		http.Error(w, "Could not load dashboard", http.StatusInternalServerError)
 		return
