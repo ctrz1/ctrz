@@ -15,6 +15,8 @@ import (
 	"io/fs"
 	"log"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strconv"
 	"time"
 )
@@ -30,8 +32,17 @@ func Start() error {
 		return fmt.Errorf("embedded assets: %w", err)
 	}
 
+	dir, err := utils.CtrzStateDir()
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	socket := filepath.Join(dir, "dashboard.sock")
+
 	var s spec.DashboardServer
-	if err := utils.ReadFromSocket("/var/lib/ctrz/dashboard.sock", 10, &s); err != nil {
+	if err := utils.ReadFromSocket(socket, 10, &s); err != nil {
 		return fmt.Errorf("reading from socket: %w", err)
 	}
 

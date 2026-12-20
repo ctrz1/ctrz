@@ -28,6 +28,10 @@ body {
     overflow: hidden;
 }
 
+.cont-div {
+    align-content: center;
+}
+
 .containers th,
 .containers td {
     padding: 10px 20px;
