@@ -120,7 +120,6 @@ func (r Runtime) Run(cont *spec.ContainerSpec) error {
 		Started:     time.Now().Unix(),
 		Cgroup:      cgPath,
 		NetworkSpec: networkSpec,
-		ProcStats:   p,
 	}
 
 	if err := json.NewEncoder(w).Encode(spec.ContainerSocket{

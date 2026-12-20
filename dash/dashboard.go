@@ -368,5 +368,9 @@ func (d *dashboard) collect(p *previous) spec.Stats {
 		}
 	}
 
+	//Process Stats
+	procStats, _ := proc.ProcessStats(d.pid)
+	stats.Container.ProcStats = procStats
+
 	return stats
 }
