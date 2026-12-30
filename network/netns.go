@@ -178,7 +178,7 @@ func (m Manager) getOutboundRule(subnet net.IP) *nftables.Rule {
 
 func (m Manager) getInboundRule(subnet net.IP) *nftables.Rule {
 	table := m.Nftables.Table
-	ruleID := "ctrz:nat:127.0.0.0/8"
+	ruleID := fmt.Sprintf("ctrz:nat:127.0.0.0/8:%s", m.Subnet)
 
 	// iptables -t nat -A POSTROUTING -s 127.0.0.0/8 -d 10.200.1.0/24 -j MASQUERADE
 	return &nftables.Rule{
