@@ -254,7 +254,7 @@ func (m Manager) outboundForward() error {
 			&expr.Cmp{
 				Op:       expr.CmpOpEq,
 				Register: reg1,
-				Data:     []byte(m.Bridge),
+				Data:     ifname(m.Bridge),
 			},
 			&expr.Verdict{
 				Kind: expr.VerdictAccept,
@@ -294,7 +294,7 @@ func (m Manager) allowReturnTraffic() error {
 			&expr.Cmp{
 				Op:       expr.CmpOpEq,
 				Register: reg1,
-				Data:     []byte(m.Bridge),
+				Data:     ifname(m.Bridge),
 			},
 			&expr.Ct{
 				Key:      expr.CtKeySTATE,
@@ -319,4 +319,10 @@ func (m Manager) allowReturnTraffic() error {
 	}
 
 	return ensureRules(c, table, m.Nftables.Forward, rule)
+}
+
+func ifname(name string) []byte {
+	b := make([]byte, 16)
+	copy(b, name)
+	return b
 }
