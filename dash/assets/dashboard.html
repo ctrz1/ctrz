@@ -13,21 +13,47 @@
 
     <div class="cont-info">
         <div class="cont-name">
-            <h3 id="contName">
-                container name
-            </h3>
+            <h2 id="contName">container name</h2>
         </div>
         <div class="resources">
-            <h3 id="cpu">
-                container cpu
-            </h3>
-            <h3 id="memory">
-                container memory
-            </h3>
+            <h3 id="cpu">CPU</h3>
+            <h3 id="memory">Memory</h3>
         </div>
     </div>
 
-    <pre id="stats">Connecting...</pre>
+    <p id="status" class="status">Connecting…</p>
+
+    <main id="dashboard" class="grid" hidden>
+        <section class="card">
+            <h2>Process</h2>
+            <dl id="process"></dl>
+        </section>
+
+        <section class="card">
+            <h2>CPU</h2>
+            <dl id="cpuStats"></dl>
+        </section>
+
+        <section class="card">
+            <h2>Memory</h2>
+            <dl id="memStats"></dl>
+        </section>
+
+        <section class="card">
+            <h2>Network</h2>
+            <dl id="network"></dl>
+        </section>
+
+        <section class="card wide">
+            <h2>Connections</h2>
+            <div id="connections"></div>
+        </section>
+
+        <section class="card wide">
+            <h2>Configuration</h2>
+            <dl id="config"></dl>
+        </section>
+    </main>
 
     <script src="/static/dashboard.js"></script>
 </body>

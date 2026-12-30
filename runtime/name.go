@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"math/rand"
@@ -79,6 +80,9 @@ func RetrieveAllContainers() ([]string, error) {
 	}
 	dirs, err := os.ReadDir(filepath.Join(stateDir, "containers"))
 	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return []string{}, nil
+		}
 		return nil, err
 	}
 	var containers []string

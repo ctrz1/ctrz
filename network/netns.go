@@ -1,5 +1,4 @@
 //go:build linux
-// +build linux
 
 package network
 
@@ -17,6 +16,19 @@ import (
 	"github.com/google/nftables/expr"
 	"github.com/vishvananda/netlink"
 )
+
+type nftController interface {
+	AddRule(r *nftables.Rule) *nftables.Rule
+	DelRule(r *nftables.Rule) error
+	GetRules(t *nftables.Table, c *nftables.Chain) ([]*nftables.Rule, error)
+	ListChains() ([]*nftables.Chain, error)
+	AddChain(c *nftables.Chain) *nftables.Chain
+	AddTable(t *nftables.Table) *nftables.Table
+	DelTable(t *nftables.Table)
+	Flush() error
+}
+
+var _ nftController = (*nftables.Conn)(nil)
 
 func (m Manager) SetupHostNetworking() error {
 	if out, err := exec.Command(
@@ -47,7 +59,7 @@ func (m Manager) SetupHostNetworking() error {
 		return fmt.Errorf("Error ensuring bridge: %v\n", err)
 	}
 
-	if err := m.nat(); err != nil {
+	if err := m.masquerade(); err != nil {
 		return fmt.Errorf("Error establishing NAT rules: %v\n", err)
 	}
 
@@ -57,62 +69,6 @@ func (m Manager) SetupHostNetworking() error {
 
 	if err := m.allowReturnTraffic(); err != nil {
 		return fmt.Errorf("Error allowing return traffic: %v\n", err)
-	}
-
-	return nil
-}
-
-func (m Manager) SetupNetns(containerIP string, exposePorts bool) error {
-	lo, err := netlink.LinkByName("lo")
-	if err != nil {
-		return fmt.Errorf("Error finding loopback: %v\n", err)
-	}
-
-	if err := netlink.LinkSetUp(lo); err != nil {
-		return fmt.Errorf("Error bringing loopback up: %v\n", err)
-	}
-
-	if !exposePorts {
-		return nil
-	}
-
-	link, err := netlink.LinkByName(m.ContainerInterface)
-	if err != nil {
-		return fmt.Errorf("Error finding %s: %v\n", m.ContainerInterface, err)
-	}
-
-	ip := net.ParseIP(containerIP)
-	if ip == nil {
-		return fmt.Errorf("Invalid container IP %s\n", containerIP)
-	}
-
-	addr := &netlink.Addr{
-		IPNet: &net.IPNet{
-			IP:   ip,
-			Mask: net.CIDRMask(24, 32),
-		},
-	}
-
-	if err := netlink.AddrAdd(link, addr); err != nil {
-		return fmt.Errorf("Error assigning container IP: %v\n", err)
-	}
-
-	if err := netlink.LinkSetUp(link); err != nil {
-		return fmt.Errorf("Error bringing container interface up: %v\n", err)
-	}
-
-	gateway := net.ParseIP(strings.Split(m.Gateway, "/")[0])
-	if gateway == nil {
-		return fmt.Errorf("Invalid gateway %s\n", m.Gateway)
-	}
-
-	route := &netlink.Route{
-		LinkIndex: link.Attrs().Index,
-		Gw:        gateway,
-	}
-
-	if err := netlink.RouteAdd(route); err != nil {
-		return fmt.Errorf("Error adding default route: %v\n", err)
 	}
 
 	return nil
@@ -169,32 +125,9 @@ func ensureBridge(name, gateway string) (netlink.Link, error) {
 	return link, nil
 }
 
-func (m Manager) nat() error {
+func (m Manager) masquerade() error {
 	c := m.Nftables.Conn
 	table := m.Nftables.Table
-
-	outboundRuleId := fmt.Sprintf("ctrz:nat:%s", m.Subnet)
-	createOutbound := true
-	inboundRuleId := "ctrz:nat:127.0.0.0/8"
-	createInbound := true
-
-	rules, err := c.GetRules(table, m.Nftables.Postruting)
-	if err != nil {
-		// TODO: think if this should really return an error. Worst case the same rule is created multiple times?
-		return fmt.Errorf("Error determining if rules exist: %v\n", err)
-	}
-	for _, rule := range rules {
-		if string(rule.UserData) == outboundRuleId {
-			createOutbound = false
-		}
-		if string(rule.UserData) == inboundRuleId {
-			createInbound = false
-		}
-	}
-
-	if !createOutbound && !createInbound {
-		return nil
-	}
 
 	_, subnet, err := net.ParseCIDR(m.Subnet)
 	if err != nil {
@@ -211,11 +144,21 @@ func (m Manager) nat() error {
 		return fmt.Errorf("Subnet %s must be an IPv4 /24", m.Subnet)
 	}
 
+	outbound := m.getOutboundRule(subnetIP)
+	inbound := m.getInboundRule(subnetIP)
+
+	return ensureRules(c, table, m.Nftables.Postruting, outbound, inbound)
+}
+
+func (m Manager) getOutboundRule(subnet net.IP) *nftables.Rule {
+	table := m.Nftables.Table
+	ruleID := fmt.Sprintf("ctrz:nat:%s", m.Subnet)
+
 	// iptables -t nat -A POSTROUTING -s 10.200.1.0/24 -j MASQUERADE
-	outbound := &nftables.Rule{
+	return &nftables.Rule{
 		Table:    table,
 		Chain:    m.Nftables.Postruting,
-		UserData: []byte(outboundRuleId),
+		UserData: []byte(ruleID),
 		Exprs: []expr.Any{
 			&expr.Payload{
 				DestRegister: reg1,
@@ -226,17 +169,22 @@ func (m Manager) nat() error {
 			&expr.Cmp{
 				Op:       expr.CmpOpEq,
 				Register: reg1,
-				Data:     subnetIP[:3],
+				Data:     subnet[:3],
 			},
 			&expr.Masq{},
 		},
 	}
+}
+
+func (m Manager) getInboundRule(subnet net.IP) *nftables.Rule {
+	table := m.Nftables.Table
+	ruleID := fmt.Sprintf("ctrz:nat:127.0.0.0/8:%s", m.Subnet)
 
 	// iptables -t nat -A POSTROUTING -s 127.0.0.0/8 -d 10.200.1.0/24 -j MASQUERADE
-	inbound := &nftables.Rule{
+	return &nftables.Rule{
 		Table:    table,
 		Chain:    m.Nftables.Postruting,
-		UserData: []byte(inboundRuleId),
+		UserData: []byte(ruleID),
 		Exprs: []expr.Any{
 			&expr.Payload{
 				DestRegister: reg1,
@@ -258,19 +206,32 @@ func (m Manager) nat() error {
 			&expr.Cmp{
 				Op:       expr.CmpOpEq,
 				Register: reg1,
-				Data:     subnetIP[:3],
+				Data:     subnet[:3],
 			},
 			&expr.Masq{},
 		},
 	}
+}
 
-	if createOutbound {
-		c.AddRule(outbound)
+func ensureRules(c nftController, t *nftables.Table, ch *nftables.Chain, want ...*nftables.Rule) error {
+	have, err := c.GetRules(t, ch)
+	if err != nil {
+		return fmt.Errorf("list rules: %w", err)
 	}
-	if createInbound {
-		c.AddRule(inbound)
+	exists := make(map[string]bool, len(have))
+	for _, r := range have {
+		exists[string(r.UserData)] = true
 	}
-
+	added := false
+	for _, r := range want {
+		if !exists[string(r.UserData)] {
+			c.AddRule(r)
+			added = true
+		}
+	}
+	if !added {
+		return nil
+	}
 	return c.Flush()
 }
 
@@ -279,20 +240,9 @@ func (m Manager) outboundForward() error {
 	table := m.Nftables.Table
 	ruleId := fmt.Sprintf("ctrz:forward:%s", m.Bridge)
 
-	rules, err := c.GetRules(table, m.Nftables.Forward)
-	if err != nil {
-		return fmt.Errorf("Error determining if rule exists: %v\n", err)
-	}
-
-	for _, rule := range rules {
-		if string(rule.UserData) == ruleId {
-			return nil
-		}
-	}
-
 	// iptables -A FORWARD -i ctrz-br0 -j ACCEPT
 	// add rule ip ctrz forward iifname "ctrz-br0" accept
-	c.AddRule(&nftables.Rule{
+	rule := &nftables.Rule{
 		Table:    table,
 		Chain:    m.Nftables.Forward,
 		UserData: []byte(ruleId),
@@ -304,15 +254,15 @@ func (m Manager) outboundForward() error {
 			&expr.Cmp{
 				Op:       expr.CmpOpEq,
 				Register: reg1,
-				Data:     []byte(m.Bridge),
+				Data:     ifname(m.Bridge),
 			},
 			&expr.Verdict{
 				Kind: expr.VerdictAccept,
 			},
 		},
-	})
+	}
 
-	return c.Flush()
+	return ensureRules(c, table, m.Nftables.Forward, rule)
 }
 
 func (m Manager) allowReturnTraffic() error {
@@ -332,18 +282,7 @@ func (m Manager) allowReturnTraffic() error {
 	table := m.Nftables.Table
 	ruleId := fmt.Sprintf("ctrz:return:%s", m.Bridge)
 
-	rules, err := c.GetRules(table, m.Nftables.Forward)
-	if err != nil {
-		return fmt.Errorf("Error determining if rule exists: %v\n", err)
-	}
-
-	for _, rule := range rules {
-		if string(rule.UserData) == ruleId {
-			return nil
-		}
-	}
-
-	c.AddRule(&nftables.Rule{
+	rule := &nftables.Rule{
 		Table:    table,
 		Chain:    m.Nftables.Forward,
 		UserData: []byte(ruleId),
@@ -355,7 +294,7 @@ func (m Manager) allowReturnTraffic() error {
 			&expr.Cmp{
 				Op:       expr.CmpOpEq,
 				Register: reg1,
-				Data:     []byte(m.Bridge),
+				Data:     ifname(m.Bridge),
 			},
 			&expr.Ct{
 				Key:      expr.CtKeySTATE,
@@ -377,7 +316,13 @@ func (m Manager) allowReturnTraffic() error {
 				Kind: expr.VerdictAccept,
 			},
 		},
-	})
+	}
 
-	return c.Flush()
+	return ensureRules(c, table, m.Nftables.Forward, rule)
+}
+
+func ifname(name string) []byte {
+	b := make([]byte, 16)
+	copy(b, name)
+	return b
 }

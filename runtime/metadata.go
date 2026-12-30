@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"ctrz/proc"
 	"ctrz/spec"
 	"ctrz/utils"
 	"encoding/json"
@@ -38,7 +39,19 @@ func GetRawContainerDataFromName(name string) ([]byte, error) {
 	if err != nil {
 		return containerData, err
 	}
-	return containerData, nil
+	var cont spec.Container
+	if err := json.Unmarshal(containerData, &cont); err != nil {
+		return containerData, err
+	}
+	procStats, _ := proc.ProcessStats(cont.PID)
+	cont.ProcStats = procStats
+
+	b, err := json.MarshalIndent(cont, "", "  ")
+	if err != nil {
+		return containerData, err
+	}
+
+	return b, nil
 }
 
 func getContainerFromPID(dir string) []pid {

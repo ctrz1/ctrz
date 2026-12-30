@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -23,6 +24,9 @@ var psCmd = &cobra.Command{
 		utils.EnsureRoot()
 		containers, err := runtime.RetrieveAllContainers()
 		if err != nil {
+			if !errors.Is(err, os.ErrNotExist) {
+				log.Fatal(err)
+			}
 			containers = []string{}
 		}
 		if len(containers) == 0 {

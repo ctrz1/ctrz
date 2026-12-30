@@ -1,3 +1,5 @@
+//go:build linux
+
 package network
 
 import (
@@ -42,11 +44,19 @@ type VethPair struct {
 }
 
 type nft struct {
-	Conn         *nftables.Conn
+	Conn         nftController
 	Table        *nftables.Table
 	Prerouting   *nftables.Chain
 	Output       *nftables.Chain
 	OutputFilter *nftables.Chain
 	Forward      *nftables.Chain
 	Postruting   *nftables.Chain
+}
+
+type DnsARecord struct {
+	Domain map[string]net.IP
+}
+
+type DnsPtrRecord struct {
+	IP map[string]string
 }

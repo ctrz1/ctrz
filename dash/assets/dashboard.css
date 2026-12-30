@@ -1,15 +1,12 @@
+[hidden] {
+    display: none !important;
+}
+
 body {
     background: #171717;
     color: #eeeeee;
     font-family: verdana;
     padding: 20px;
-}
-
-pre {
-    background: #252525;
-    padding: 20px;
-    border-radius: 8px;
-    overflow: auto;
 }
 
 .header {
@@ -27,10 +24,105 @@ pre {
     padding-right: 30px;
 }
 
+.cont-info h2,
+.cont-info h3 {
+    margin: 0;
+}
+
 .resources {
     text-align: right;
 }
 
 .cont-name {
     text-align: left;
+}
+
+.status {
+    text-align: center;
+    color: #9a9a9a;
+    font-size: 0.85rem;
+}
+
+.status.error {
+    color: #eb5757;
+}
+
+/* ---------- cards ---------- */
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 16px;
+    margin-top: 10px;
+}
+
+.card {
+    background: #252525;
+    border-radius: 8px;
+    padding: 16px 20px;
+    overflow: auto;
+}
+
+.card.wide {
+    grid-column: 1 / -1;
+}
+
+.card h2 {
+    margin: 0 0 12px;
+    font-size: 0.8rem;
+    font-weight: normal;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #9a9a9a;
+}
+
+dl {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 8px 24px;
+    margin: 0;
+}
+
+dt {
+    color: #9a9a9a;
+}
+
+dd {
+    margin: 0;
+    text-align: right;
+    overflow-wrap: anywhere;
+}
+
+ul.plain {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.mono {
+    font-family: monospace;
+}
+
+.muted {
+    color: #9a9a9a;
+    margin: 0;
+}
+
+/* ---------- connections table ---------- */
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+th,
+td {
+    text-align: left;
+    padding: 6px 16px 6px 0;
+}
+
+th {
+    color: #9a9a9a;
+    font-weight: normal;
+    border-bottom: 1px solid #3a3a3a;
 }
