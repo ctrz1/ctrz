@@ -31,7 +31,7 @@ type fakeController struct {
 }
 
 func (f *fakeController) AddRule(r *nftables.Rule) *nftables.Rule {
-	f.calls = append(f.calls, "AddRule: " + r.Chain.Name)
+	f.calls = append(f.calls, "AddRule: "+r.Chain.Name)
 	f.pending = append(f.pending, func() {
 		c := *r
 		f.nextHandle++
@@ -42,7 +42,7 @@ func (f *fakeController) AddRule(r *nftables.Rule) *nftables.Rule {
 }
 
 func (f *fakeController) DelRule(r *nftables.Rule) error {
-	f.calls = append(f.calls, "DelRule: " +r.Chain.Name)
+	f.calls = append(f.calls, "DelRule: "+r.Chain.Name)
 	if f.delRuleErr != nil {
 		return f.delRuleErr
 	}
@@ -55,7 +55,7 @@ func (f *fakeController) DelRule(r *nftables.Rule) error {
 }
 
 func (f *fakeController) GetRules(t *nftables.Table, c *nftables.Chain) ([]*nftables.Rule, error) {
-	f.calls = append(f.calls, "GetRules: " + c.Name)
+	f.calls = append(f.calls, "GetRules: "+c.Name)
 	if f.getRulesErr != nil {
 		return nil, f.getRulesErr
 	}
@@ -74,17 +74,17 @@ func (f *fakeController) ListChains() ([]*nftables.Chain, error) {
 }
 
 func (f *fakeController) AddChain(c *nftables.Chain) *nftables.Chain {
-	f.calls = append(f.calls, "AddChain: "+ c.Name)
+	f.calls = append(f.calls, "AddChain: "+c.Name)
 	return c
 }
 
 func (f *fakeController) AddTable(t *nftables.Table) *nftables.Table {
-	f.calls = append(f.calls, "AddTable: " + t.Name)
+	f.calls = append(f.calls, "AddTable: "+t.Name)
 	return t
 }
 
 func (f *fakeController) DelTable(t *nftables.Table) {
-	f.calls = append(f.calls, "DelTable: "+ t.Name)
+	f.calls = append(f.calls, "DelTable: "+t.Name)
 }
 
 func (f *fakeController) Flush() error {
