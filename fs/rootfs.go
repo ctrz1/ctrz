@@ -14,8 +14,7 @@ import (
 	"strings"
 )
 
-//go:embed assets/rootfs.tar.gz
-var rootfsTar []byte
+
 
 func MountRootFs(containerID string) error {
 	rootfsDir, err := getRootFS(containerID)

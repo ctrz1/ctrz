@@ -2,7 +2,7 @@
 
 set -e
 
-BUSYBOX_DIR="rootfs/bin"
+BUSYBOX_DIR="rootfs_$1/bin"
 
 APPLETS=(
     acpid add-shell addgroup adduser adjtimex arch arp arping ascii ash awk

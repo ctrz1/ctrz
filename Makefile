@@ -4,7 +4,9 @@ BINARY := ctrz
 GOOS := $(shell go env GOOS)
 GOARCH := $(shell go env GOARCH)
 
-TARGETS := linux/arm64
+TARGETS := \
+	linux/amd64 \
+	linux/arm64
 
 VERSION := $(shell git describe --tags --abbrev=0 2>/dev/null || echo dev)
 COMMIT := $(shell git rev-parse HEAD 2>/dev/null || echo dev)
